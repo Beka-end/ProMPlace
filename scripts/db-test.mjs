@@ -37,7 +37,8 @@ function bad(name, detail) {
   console.log(`  \x1b[31m✗ ${name}\x1b[0m\n      ${detail}`);
 }
 function check(name, condition, detail = "condition was false") {
-  condition ? ok(name) : bad(name, detail);
+  if (condition) ok(name);
+  else bad(name, detail);
 }
 function section(title) {
   console.log(`\n\x1b[1m${title}\x1b[0m`);
@@ -314,7 +315,7 @@ async function main() {
     ["direct payment offer", "Давай напрямую, без комиссии платформы, дам скидку"],
     ["external payment link", "Оплати через paypal.me/flowdev"],
   ];
-  let violations = 0;
+  let recordedViolations = 0;
   const guardActor = await new Actor("guard", outsiderId).connect();
   const guardConversationId = (
     await db.query(
@@ -335,7 +336,7 @@ async function main() {
     const after = await db.query(`select count(*)::int as n from public.messages where conversation_id = $1`, [guardConversationId]);
     const stored = after.rows[0].n - before.rows[0].n;
     if (res?.blocked === true && stored === 0) {
-      violations++;
+      recordedViolations++;
       ok(`blocked and NOT stored — ${label} (${(res.reasons ?? []).join(", ")})`);
     } else if (res?.error) {
       // After the auto-block the RPC refuses outright, which is also correct.
@@ -346,7 +347,11 @@ async function main() {
   }
 
   const violationRows = await db.query(`select count(*)::int as n from public.violations where user_id = $1`, [outsiderId]);
-  check("every blocked message is recorded as a violation", violationRows.rows[0].n >= 5, `got ${violationRows.rows[0].n}`);
+  check(
+    "every blocked message is recorded as a violation",
+    violationRows.rows[0].n >= recordedViolations && violationRows.rows[0].n >= 5,
+    `recorded ${recordedViolations} client-side, ${violationRows.rows[0].n} in the database`,
+  );
 
   const offender = (await db.query(`select violation_count, is_blocked from public.profiles where id = $1`, [outsiderId])).rows[0];
   check("violation_count increases", offender.violation_count >= 5, `got ${offender.violation_count}`);
@@ -370,7 +375,17 @@ async function main() {
         conversationId,
         newDevId,
       ]),
-    /row-level security|violates/i,
+    /permission denied|row-level security|violates/i,
+  );
+  await denied(
+    "a delivered message cannot be rewritten",
+    () => dev.q(`update public.messages set body = 'rewritten' where conversation_id = $1`, [conversationId]),
+    /permission denied|MESSAGE_IMMUTABLE/,
+  );
+  await allowed("a message can still be marked as read", () =>
+    client.q(`update public.messages set read_at = now() where conversation_id = $1 and sender_id <> auth.uid()`, [
+      conversationId,
+    ]),
   );
   await denied(
     "even a privileged direct insert is stopped by the database trigger",
@@ -384,13 +399,45 @@ async function main() {
   await denied(
     "an outsider cannot read a private conversation",
     async () => {
-      const rows = await admin.q(`select 1`); // keep the admin connection warm
-      void rows;
-      const seen = await guardActor.q(`select id from public.messages where conversation_id = $1`, [conversationId]);
+      const seen = await guardActor.q(`select id from public.messages where conversation_id = $1`, [
+        conversationId,
+      ]);
       if (seen.length > 0) throw new Error("outsider could read the messages");
       throw new Error("EXPECTED_EMPTY");
     },
     /EXPECTED_EMPTY/,
+  );
+
+  // The database guard is an independent implementation of the TypeScript one:
+  // both must agree on the shared corpus in tests/fixtures/guard-cases.json.
+  section("5b. The SQL guard agrees with the TypeScript guard");
+  const corpus = JSON.parse(readFileSync(join(ROOT, "tests/fixtures/guard-cases.json"), "utf8"));
+  let corpusFailures = 0;
+  for (const text of corpus.allowed) {
+    const reasons = (await db.query(`select public.detect_contact_info($1) as r`, [text])).rows[0].r ?? [];
+    if (reasons.length) {
+      corpusFailures++;
+      bad(`SQL guard allows ordinary talk: "${text.slice(0, 46)}…"`, `blocked because of ${reasons.join(", ")}`);
+    }
+  }
+  for (const [text, reason] of corpus.blocked) {
+    const reasons = (await db.query(`select public.detect_contact_info($1) as r`, [text])).rows[0].r ?? [];
+    if (!reasons.includes(reason)) {
+      corpusFailures++;
+      bad(`SQL guard blocks "${text.slice(0, 46)}…"`, `expected ${reason}, got [${reasons.join(", ")}]`);
+    }
+  }
+  for (const text of corpus.obfuscated) {
+    const reasons = (await db.query(`select public.detect_contact_info($1) as r`, [text])).rows[0].r ?? [];
+    if (!reasons.length) {
+      corpusFailures++;
+      bad(`SQL guard sees through "${text.slice(0, 46)}…"`, "not detected");
+    }
+  }
+  check(
+    `SQL guard matches the shared corpus (${corpus.allowed.length} allowed, ${corpus.blocked.length} blocked, ${corpus.obfuscated.length} obfuscated)`,
+    corpusFailures === 0,
+    `${corpusFailures} disagreement(s)`,
   );
 
   // -------------------------------------------------- 6. accepting a bid ----
@@ -424,6 +471,22 @@ async function main() {
   check("platform_fee_amount is derived", Number(ws.platform_fee_amount) === 320, `got ${ws.platform_fee_amount}`);
   check("developer_amount is derived", Number(ws.developer_amount) === 2880, `got ${ws.developer_amount}`);
   check("payment_status starts as 'unpaid'", ws.payment_status === "unpaid", `got ${ws.payment_status}`);
+
+  await denied(
+    "the client cannot rewrite the agreed amount on the workspace",
+    () => client.q(`update public.workspaces set project_amount = 1 where id = $1`, [workspaceId]),
+    /permission denied|row-level security/i,
+  );
+  await denied(
+    "the client cannot lower the platform commission on their deal",
+    () => client.q(`update public.workspaces set platform_fee_percentage = 0 where id = $1`, [workspaceId]),
+    /permission denied|row-level security/i,
+  );
+  await denied(
+    "the payment status cannot be flipped by hand",
+    () => client.q(`update public.workspaces set payment_status = 'released' where id = $1`, [workspaceId]),
+    /permission denied|row-level security/i,
+  );
 
   const losing = (await db.query(`select status from public.proposals where id = $1`, [secondProposalId])).rows[0];
   check("the other proposals are rejected", losing.status === "rejected", `got ${losing.status}`);
@@ -489,6 +552,11 @@ async function main() {
     "the developer cannot approve their own milestone",
     () => dev.q(`select public.set_milestone_status($1, 'approved')`, [firstMilestone.id]),
     /CLIENT_ONLY/,
+  );
+  await denied(
+    "a milestone status cannot be changed with a direct update",
+    () => dev.q(`update public.milestones set status = 'approved' where id = $1`, [firstMilestone.id]),
+    /permission denied|row-level security/i,
   );
   await allowed("developer submits a milestone", () => dev.q(`select public.set_milestone_status($1, 'submitted')`, [firstMilestone.id]));
   await allowed("client approves the milestone", () => client.q(`select public.set_milestone_status($1, 'approved')`, [firstMilestone.id]));

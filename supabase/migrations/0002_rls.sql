@@ -161,11 +161,27 @@ create trigger profiles_guard_columns
 grant usage on schema public to anon, authenticated, service_role;
 grant select on public.categories, public.app_settings to anon, authenticated, service_role;
 grant select, insert, update, delete on
-  public.profiles, public.projects, public.proposals, public.workspaces,
-  public.milestones, public.tasks, public.project_files, public.conversations,
-  public.messages, public.violations, public.reports, public.reviews,
-  public.notifications
+  public.profiles, public.projects, public.proposals,
+  public.tasks, public.project_files, public.conversations,
+  public.reports, public.notifications
   to authenticated, service_role;
+grant select on
+  public.workspaces, public.messages, public.milestones,
+  public.violations, public.reviews
+  to authenticated, service_role;
+grant insert, delete on public.milestones to authenticated, service_role;
+
+-- Column level privileges close the gaps row level security cannot express:
+--   * a chat message may be marked as read, never rewritten;
+--   * a client may edit the shape of a milestone, but its status only moves
+--     through set_milestone_status(), which checks who is allowed to move it;
+--   * the money columns on a workspace are set once by accept_proposal() and
+--     are not writable from the API at all.
+grant update (read_at) on public.messages to authenticated;
+grant update (title, description, amount, due_date, position) on public.milestones to authenticated;
+grant update (deadline) on public.workspaces to authenticated;
+grant all on public.workspaces, public.messages, public.milestones,
+  public.violations, public.reviews to service_role;
 grant all on public.app_settings, public.categories to service_role;
 
 -- ----------------------------------------------------------------------------
@@ -302,6 +318,8 @@ create policy workspaces_read on public.workspaces
     client_id = auth.uid() or developer_id = auth.uid() or public.is_admin()
   );
 
+-- Only the deadline is writable directly (see the column grants above); the
+-- status and every amount move through the RPCs in 0003_functions.sql.
 drop policy if exists workspaces_update_member on public.workspaces;
 create policy workspaces_update_member on public.workspaces
   for update to authenticated

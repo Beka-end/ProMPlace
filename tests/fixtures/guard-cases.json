@@ -1,0 +1,124 @@
+{
+  "allowed": [
+    "Привет! Расскажите подробнее про интеграцию с вашим API.",
+    "Нужен Python 3.12 и React 19, остальное на ваше усмотрение.",
+    "Срок 10 дней, бюджет $500 за первый этап.",
+    "Бюджет 1 000 000 тенге — это в рамках рынка?",
+    "Могу сделать за 15 000 тенге за 20 дней.",
+    "PostgreSQL 16.13 с pgvector 0.8.1, релиз 2026-08-27.",
+    "Стек: Next.js 16, TypeScript 5.9, Tailwind CSS 4.3.",
+    "Я использую @types/node и @supabase/ssr в проекте.",
+    "В CSS нужен @media (min-width: 768px) для планшетов.",
+    "Задача #12345 в трекере, оценка 40 часов.",
+    "Версия API v2, лимит 100 запросов в секунду.",
+    "Готов начать в понедельник, работаю по 6 часов в день.",
+    "Оплата по milestone внутри платформы, как обычно.",
+    "Мой рейт 45 долларов в час, но за этот объём сделаю за 40.",
+    "Сделаю дизайн-систему на 24 компонента за 3 недели.",
+    "Нужен Telegram bot для склада, приём фото и отчётов.",
+    "I can build the WhatsApp Business API integration for you.",
+    "Опыт: телеграм-боты на aiogram, парсер Instagram, вебхуки.",
+    "Клиент хочет рассылку уведомлений в WhatsApp через официальный API."
+  ],
+  "blocked": [
+    [
+      "Мой email: developer@gmail.com, пишите туда",
+      "email"
+    ],
+    [
+      "write me at john.doe+work@example.co.uk",
+      "email"
+    ],
+    [
+      "пиши мне на john (at) example dot com",
+      "email"
+    ],
+    [
+      "Мой телеграм @devmaster, там быстрее",
+      "messenger"
+    ],
+    [
+      "Давай в whatsapp обсудим детали",
+      "messenger"
+    ],
+    [
+      "Пишите в вотсап, я там чаще",
+      "messenger"
+    ],
+    [
+      "t.me/devmaster — мой канал",
+      "messenger"
+    ],
+    [
+      "My skype is live:john.doe",
+      "messenger"
+    ],
+    [
+      "тг: @fastdev",
+      "messenger"
+    ],
+    [
+      "Мой номер +7 707 123 45 67, звоните",
+      "phone"
+    ],
+    [
+      "87071234567 — звони в любое время",
+      "phone"
+    ],
+    [
+      "Call me at +1 (415) 555-0132",
+      "phone"
+    ],
+    [
+      "Kaspi Gold 4400 4302 1234 5678",
+      "banking"
+    ],
+    [
+      "Переведи на каспи, я скину реквизиты",
+      "banking"
+    ],
+    [
+      "IBAN KZ12 3456 7890 1234 56",
+      "banking"
+    ],
+    [
+      "Оплати через paypal.me/johndoe",
+      "payment_link"
+    ],
+    [
+      "Принимаю USDT TRC20, так быстрее",
+      "payment_link"
+    ],
+    [
+      "Давай напрямую, без комиссии платформы",
+      "bypass_intent"
+    ],
+    [
+      "Можем работать мимо платформы, дам скидку 20%",
+      "bypass_intent"
+    ],
+    [
+      "let's take this off platform and avoid the fee",
+      "bypass_intent"
+    ],
+    [
+      "you can pay me directly, it's cheaper",
+      "bypass_intent"
+    ],
+    [
+      "Дай свой номер телефона, договоримся",
+      "bypass_intent"
+    ],
+    [
+      "Переведи на карту, я начну сегодня",
+      "bypass_intent"
+    ]
+  ],
+  "obfuscated": [
+    "мой t-e-l-e-g-r-a-m: devmaster",
+    "пиши в tелеграм (первая буква латинская)",
+    "w h a t s a p p лучше",
+    "+7 (707) 123-45-67",
+    "8 707 123 45 67"
+  ]
+}

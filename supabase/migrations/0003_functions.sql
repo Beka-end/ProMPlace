@@ -18,56 +18,87 @@ language plpgsql
 immutable
 as $$
 declare
-  t         text := lower(coalesce(p_text, ''));
-  norm      text;
-  prev      text;
-  i         int;
-  reasons   text[] := '{}';
+  t        text;          -- normalised original
+  lat      text;          -- Cyrillic look-alikes folded to Latin
+  cyr      text;          -- Latin look-alikes folded to Cyrillic
+  sq_lat   text;          -- separators removed (from lat)
+  sq_cyr   text;          -- separators removed (from cyr)
+  norm     text;
+  prev     text;
+  i        int;
+  technical boolean;
+  handles   boolean;
+  reasons  text[] := '{}';
 begin
-  if t = '' then
+  t := lower(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+  t := regexp_replace(t, '[­​‌‍⁠﻿]', '', 'g');
+  if btrim(t) = '' then
     return reasons;
   end if;
 
+  lat := translate(t, 'авеёкмнорстухіјѕ', 'abeekmhopctyxijs');
+  cyr := translate(t, 'abcehkmoptxy',     'авсенкмортху');
+  sq_lat := regexp_replace(lat, '[^a-z0-9а-яё]', '', 'g');
+  sq_cyr := regexp_replace(cyr, '[^a-z0-9а-яё]', '', 'g');
+
+  -- A handle or a link means the sender is clearly exchanging contacts.
+  handles := lat ~ '(t\.me/|wa\.me/|telegram\.me/|api\.whatsapp\.com|discord\.gg/|(^| )@[a-z0-9_]{3,32}([^a-z0-9_/-]|$)|\+?[0-9][0-9 \-().]{7,})';
+
+  -- On a development marketplace a messenger name is often the work itself
+  -- ("нужен Telegram bot", "WhatsApp Business API integration").
+  technical := (not handles) and (
+       t ~* '(\ybot\y|бот|\yapi\y|апи|\ysdk\y|webhook|вебхук|integrat|интеграц|parser|парсер|scraper|скрап|mini ?app|мини ?прил|рассылк|newsletter|notification|уведомл|library|библиотек)'
+    or lat ~* '(\ybot\y|\yapi\y|\ysdk\y|webhook|integrat|parser|scraper|mini ?app|newsletter|notification|library)'
+  );
+
   -- --- e-mail (plain and obfuscated) ---------------------------------------
-  if t ~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' then
-    reasons := reasons || 'email'::text;
-  elsif t ~* '[a-z0-9._%+-]{2,}\s*[\(\[\{]?\s*(at|собака|dog)\s*[\)\]\}]?\s*[a-z0-9-]{2,}\s*[\(\[\{]?\s*(dot|точка|\.)\s*[\)\]\}]?\s*(com|net|org|ru|kz|io|dev|me|co|edu)\y' then
+  if lat ~ '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}'
+     or lat ~ '[a-z0-9._%+-]{2,} *[\(\[\{]? *(at|dog) *[\)\]\}]? *[a-z0-9-]{2,} *[\(\[\{]? *(dot|\.) *[\)\]\}]? *(com|net|org|ru|kz|io|dev|me|co|edu|info|biz)\M'
+     or cyr ~ '[а-яё0-9._%+-]{2,} *[\(\[\{]? *(собака|эт) *[\)\]\}]? *[а-яё0-9-]{2,} *[\(\[\{]? *(точка|\.) *[\)\]\}]? *(com|net|org|ru|kz|ком|ру|кз)\M'
+     or sq_lat ~ '[a-z0-9]{3,}at[a-z0-9]{3,}dot(com|net|org|ru|kz|io|dev|me)' then
     reasons := reasons || 'email'::text;
   end if;
 
   -- --- messengers / social handles -----------------------------------------
-  if t ~* '\y(telegram|telegramm|телеграм|телеграмм|телега|телеге|телегу|whatsapp|whats\s*app|вотсап|ватсап|вацап|воцап|вотсапп|viber|вайбер|skype|скайп|discord|дискорд|instagram|инстаграм|инсту|инсте|imo|zangi)\y'
-     or t ~* '(t\.me/|wa\.me/|api\.whatsapp\.com|telegram\.me|instagram\.com/|vk\.com/|facebook\.com/|m\.me/)'
-     or t ~* '\y(tg|тг|вотс|whats)\s*[:—–-]?\s*@?[a-z0-9_]{3,}'
-     or t ~* '(^|\s)@[a-z0-9_]{4,32}(\s|$|[.,!?])' then
+  if not technical and (
+       lat ~ '\y(telegram|telegramm|whatsapp|whats ?app|watsapp|viber|skype|zangi|botim)\y'
+    or cyr ~ '\y(телеграмм?|телега|телеге|телегу|телегой|вотсапп?|ватсапп?|вацап|воцап|вайбер|скайп|аська)\y'
+    or lat ~ '(t\.me/|wa\.me/|api\.whatsapp\.com|telegram\.me/|discord\.gg/|m\.me/|instagram\.com/|vk\.com/|facebook\.com/)'
+    or sq_lat ~ '(telegram|whatsapp|tme[a-z0-9_]{3,})'
+    or sq_cyr ~ '(телеграм|вотсап|ватсап|вацап)'
+    or cyr ~ '\y(тг|вотс)\y *[:—–-]? *@?[а-яёa-z0-9_]{3,32}\M'
+  ) then
     reasons := reasons || 'messenger'::text;
   end if;
 
   -- --- banking details ------------------------------------------------------
-  if t ~* '\y(kaspi|каспи|каспий|kaspi\s*gold|halyk|халык|хоумкредит|jusan|жусан|forte\s*bank|фортебанк|сбербанк|сбер|тинькоф|tinkoff|альфа-?банк|iban|swift|bic)\y'
-     or t ~* '\y(номер\s*карт|номера\s*карт|карта\s*сбер|реквизит|счет\s*в\s*банк|card\s*number|bank\s*account|routing\s*number)'
-     or t ~* '\ykz\s?[0-9]{2}\s?[a-z0-9]{12,16}\y'
-     or t ~* '\y[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}\y' then
+  if lat ~ '\y(kaspi|halyk|jusan|forte ?bank|tinkoff|sberbank|sber ?bank|alfa ?bank|iban|bic ?code|swift ?(code|bic)|routing ?number|bank ?account|card ?number)\y'
+     or cyr ~ '\y(каспи( ?голд)?|халык|жусан|фортебанк|тинькофф?|сбербанк|сбер|альфа-?банк|реквизит[а-яё]*|номер[а-яё]* карт[а-яё]*|номер[а-яё]* сч[её]т[а-яё]*|свифт|иик)\y'
+     or lat ~ '\ykz ?[0-9]{2} ?[a-z0-9]{2}[a-z0-9 ]{10,20}\M'
+     or lat ~ '(^|[^0-9])[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{2,7}([^0-9]|$)'
+     or sq_cyr ~ '(каспиголд|номеркарты|реквизиты)' then
     reasons := reasons || 'banking'::text;
   end if;
 
   -- --- external payment services / links ------------------------------------
-  if t ~* '\y(paypal|payoneer|revolut|qiwi|киви|yoomoney|юmoney|юмани|webmoney|вебмани|payeer|donationalerts|boosty|patreon|ko-?fi|western\s*union|золотая\s*корона|usdt|trc20|erc20|bitcoin|биткоин)\y'
-     or t ~* '(paypal\.me/|kaspi\.kz|halykbank\.kz|wise\.com|revolut\.me/|pay\.[a-z]{2,}/|/donate|/checkout)' then
+  if lat ~ '\y(paypal|payoneer|revolut|qiwi|yoomoney|webmoney|payeer|donationalerts|boosty|patreon|ko-?fi|western ?union|usdt|trc20|erc20|bitcoin|binance)\y'
+     or cyr ~ '\y(киви|юмани|ю-?мани|вебмани|биткоин|золотая ?корона|денежн[а-яё]* перевод[а-яё]*)\y'
+     or lat ~ '(paypal\.me/|kaspi\.kz|halykbank\.kz|wise\.com|revolut\.me/|pay\.[a-z]{2,6}/|/donate\M|/checkout\M)' then
     reasons := reasons || 'payment_link'::text;
   end if;
 
   -- --- explicit attempts to leave the platform ------------------------------
-  if t ~* '(мимо\s*(платформ|сайт|биржи)|вне\s*платформ|без\s*комисси|обойти\s*комисси|обойд[её]м\s*комисси|минуя\s*(платформ|сайт)|напрямую\s*(оплат|заплат|перев|работ|договор)|оплат\w*\s*напрямую|заплач\w*\s*напрямую|плати\w*\s*напрямую|работать\s*напрямую|договоримся\s*напрямую)'
-     or t ~* '(на\s*карту|переведи\w*\s*на\s*карт|скинь\s*(мне\s*)?(номер|карту|реквизит|телефон|почт)|скиньте\s*(номер|телефон|почт)|дай\s*(мне\s*)?(свой\s*)?(номер|телефон|контакт|почт)|ваш\s*(номер|телефон|whatsapp|ватсап)|мой\s*(номер|телефон|ватсап|whatsapp|телеграм))'
-     or t ~* '(off[\s-]*platform|outside\s*(the\s*)?platform|avoid\s*(the\s*)?(fee|commission)|skip\s*(the\s*)?(fee|commission)|pay\s*(me\s*)?directly|direct\s*payment|contact\s*me\s*(on|at|via)|reach\s*me\s*(on|at)|дам\s*скидку\s*если)' then
+  if cyr ~ '(мимо (платформ[а-яё]*|сайт[а-яё]*|биржи)|вне платформ[а-яё]*|без комисси[а-яё]*|обойти комисси[а-яё]*|обойд[её]м комисси[а-яё]*|минуя (платформ[а-яё]*|сайт[а-яё]*)|не через (платформ[а-яё]*|сайт|биржу))'
+     or cyr ~ '(напрямую (оплат[а-яё]*|заплат[а-яё]*|перевед[а-яё]*|работ[а-яё]*|договор[а-яё]*)|(оплат[а-яё]*|заплат[а-яё]*|плати[а-яё]*|перевед[а-яё]*|работать|договоримся) напрямую)'
+     or cyr ~ '(на карт[уые]\M|перевед[а-яё]* на карт[а-яё]*|скин[а-яё]* (мне )?(номер|карту|реквизит[а-яё]*|телефон|почт[а-яё]*|контакт[а-яё]*)|дай (мне )?(свой )?(номер|телефон|контакт[а-яё]*|почт[а-яё]*)|ваш (номер|телефон)\M|мой (номер|телефон)\M|напиши мне (в|на)\M|свяж[а-яё]* со мной (в|на|через))'
+     or lat ~ '(off[ -]?platform|outside (the )?platform|avoid (the )?(fee|commission)|skip (the )?(fee|commission)|pay (me )?directly|direct payment|contact me (on|at|via)|reach me (on|at)|my (phone|number|email) is|send me your (phone|number|email))' then
     reasons := reasons || 'bypass_intent'::text;
   end if;
 
   -- --- phone numbers --------------------------------------------------------
-  -- Collapse separators that sit between two digits so that grouped numbers
-  -- such as "+7 (707) 123-45-67" become one run, then look for 9..15 digits.
-  norm := t;
+  -- Collapse separators sitting between two digits so that a grouped number
+  -- such as "+7 (707) 123-45-67" becomes one run, then look for 9..15 digits.
+  norm := lat;
   for i in 1..8 loop
     prev := norm;
     norm := regexp_replace(norm, '([0-9])[ \t\-\(\)\.]{1,3}([0-9])', '\1\2', 'g');
@@ -75,18 +106,16 @@ begin
   end loop;
 
   if norm ~ '(^|[^0-9])\+?[0-9]{9,15}([^0-9]|$)' then
-    -- Ignore big money amounts: "бюджет 1 000 000 тенге", "$1 200 000".
+    -- Ignore large money amounts: "бюджет 1 000 000 тенге", "$1 200 000".
     if not (
-      norm ~* '[$€₽₸]\s?\+?[0-9]{9,15}'
-      or norm ~* '\+?[0-9]{9,15}\s*(тг|тенге|₸|руб|рублей|usd|eur|kzt|доллар|долларов|евро|\$)'
-      or norm ~* '(бюджет|цена|стоимость|сумма|budget|price|amount)\D{0,12}[0-9]{9,15}'
+      norm ~ '[$€₽₸] ?\+?[0-9]{9,15}'
+      or norm ~ '\+?[0-9]{9,15} *(тг|тенге|₸|руб[а-яё]*|usd|eur|kzt|доллар[а-яё]*|евро|\$)'
+      or norm ~ '(бюджет|цена|стоимость|сумма|budget|price|amount|total)[^0-9]{0,12}[0-9]{9,15}'
     ) then
       reasons := reasons || 'phone'::text;
     end if;
   end if;
 
-  -- Written-out phone prefixes ("восемь семь ноль семь ...") are rare; the
-  -- explicit invitations above already cover the common wording.
   return reasons;
 end;
 $$;
@@ -113,8 +142,27 @@ $$;
 
 drop trigger if exists messages_enforce_policy on public.messages;
 create trigger messages_enforce_policy
-  before insert or update of body on public.messages
+  before insert on public.messages
   for each row execute function public.enforce_message_policy();
+
+-- A delivered message is a record of what was agreed: it is never rewritten.
+create or replace function public.freeze_message_body()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.body is distinct from old.body then
+    raise exception 'MESSAGE_IMMUTABLE: a delivered message cannot be edited'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_freeze_body on public.messages;
+create trigger messages_freeze_body
+  before update on public.messages
+  for each row execute function public.freeze_message_body();
 
 -- ----------------------------------------------------------------------------
 -- Notifications helper
@@ -171,6 +219,86 @@ end;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- record_violation — the moderation bookkeeping for one blocked message.
+-- Increments the counter, files an automatic report and blocks the account
+-- once the thresholds in app_settings are reached.  It never delivers
+-- anything, so the application layer can call it when ITS guard matched
+-- without any chance of the message slipping through.
+-- ----------------------------------------------------------------------------
+create or replace function public.record_violation(
+  p_conversation_id uuid,
+  p_content text,
+  p_reasons text[]
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid       uuid := auth.uid();
+  v_project   uuid;
+  v_count     int;
+  v_blocked   boolean := false;
+  v_report_at int := public.setting_int('violation_report_threshold', 3);
+  v_block_at  int := public.setting_int('violation_block_threshold', 5);
+begin
+  if v_uid is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '28000';
+  end if;
+
+  if p_conversation_id is not null and not public.is_conversation_member(p_conversation_id) then
+    raise exception 'FORBIDDEN' using errcode = '42501';
+  end if;
+
+  if coalesce(array_length(p_reasons, 1), 0) = 0 then
+    raise exception 'NO_REASONS' using errcode = 'check_violation';
+  end if;
+
+  select project_id into v_project from public.conversations where id = p_conversation_id;
+
+  insert into public.violations (user_id, conversation_id, content, reasons, severity)
+  values (v_uid, p_conversation_id, left(coalesce(p_content, ''), 2000), p_reasons,
+          array_length(p_reasons, 1));
+
+  update public.profiles
+     set violation_count = violation_count + 1
+   where id = v_uid
+  returning violation_count into v_count;
+
+  if v_count >= v_report_at then
+    insert into public.reports (reporter_id, reported_user_id, project_id, reason, description, is_automatic, status)
+    select null, v_uid, v_project, 'commission_bypass',
+           format('Automatic report: %s blocked message(s). Latest triggers: %s',
+                  v_count, array_to_string(p_reasons, ', ')),
+           true, 'open'
+     where not exists (
+       select 1 from public.reports r
+        where r.reported_user_id = v_uid
+          and r.is_automatic
+          and r.status in ('open', 'reviewing')
+     );
+  end if;
+
+  if v_count >= v_block_at then
+    update public.profiles
+       set is_blocked = true,
+           blocked_at = now(),
+           blocked_reason = 'Automatically blocked after repeated attempts to exchange off-platform contact or payment details.'
+     where id = v_uid and is_blocked = false;
+    v_blocked := true;
+  end if;
+
+  return jsonb_build_object(
+    'ok', false,
+    'blocked', true,
+    'reasons', to_jsonb(p_reasons),
+    'violation_count', v_count,
+    'user_blocked', v_blocked
+  );
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- send_message — the ONLY way a message can reach the messages table
 -- ----------------------------------------------------------------------------
 create or replace function public.send_message(p_conversation_id uuid, p_body text)
@@ -184,12 +312,8 @@ declare
   v_conv       public.conversations;
   v_reasons    text[];
   v_msg        public.messages;
-  v_count      int;
-  v_blocked    boolean := false;
   v_other      uuid;
   v_body       text := trim(coalesce(p_body, ''));
-  v_report_at  int := public.setting_int('violation_report_threshold', 3);
-  v_block_at   int := public.setting_int('violation_block_threshold', 5);
 begin
   if v_uid is null then
     raise exception 'AUTH_REQUIRED' using errcode = '28000';
@@ -220,44 +344,7 @@ begin
 
   if coalesce(array_length(v_reasons, 1), 0) > 0 then
     -- The message is NOT stored and NOT delivered.  Only the violation is.
-    insert into public.violations (user_id, conversation_id, content, reasons, severity)
-    values (v_uid, p_conversation_id, left(v_body, 2000), v_reasons, array_length(v_reasons, 1));
-
-    update public.profiles
-       set violation_count = violation_count + 1
-     where id = v_uid
-    returning violation_count into v_count;
-
-    if v_count >= v_report_at then
-      insert into public.reports (reporter_id, reported_user_id, project_id, reason, description, is_automatic, status)
-      select null, v_uid, v_conv.project_id, 'commission_bypass',
-             format('Automatic report: %s blocked message(s). Latest triggers: %s',
-                    v_count, array_to_string(v_reasons, ', ')),
-             true, 'open'
-       where not exists (
-         select 1 from public.reports r
-          where r.reported_user_id = v_uid
-            and r.is_automatic
-            and r.status in ('open', 'reviewing')
-       );
-    end if;
-
-    if v_count >= v_block_at then
-      update public.profiles
-         set is_blocked = true,
-             blocked_at = now(),
-             blocked_reason = 'Automatically blocked after repeated attempts to exchange off-platform contact or payment details.'
-       where id = v_uid and is_blocked = false;
-      v_blocked := true;
-    end if;
-
-    return jsonb_build_object(
-      'ok', false,
-      'blocked', true,
-      'reasons', to_jsonb(v_reasons),
-      'violation_count', v_count,
-      'user_blocked', v_blocked
-    );
+    return public.record_violation(p_conversation_id, v_body, v_reasons);
   end if;
 
   insert into public.messages (conversation_id, sender_id, body)
@@ -845,6 +932,7 @@ revoke all on function public.notify_user(uuid, text, text, text, text) from pub
 grant execute on function
   public.detect_contact_info(text),
   public.send_message(uuid, text),
+  public.record_violation(uuid, text, text[]),
   public.mark_conversation_read(uuid),
   public.ensure_conversation(uuid, uuid),
   public.submit_proposal(uuid, text, numeric, integer),
