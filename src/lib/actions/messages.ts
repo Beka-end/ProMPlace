@@ -70,6 +70,13 @@ export async function sendMessageAction(
     reasons?: ViolationReason[];
     violation_count?: number;
     user_blocked?: boolean;
+    message?: {
+      id: string;
+      conversation_id: string;
+      sender_id: string;
+      body: string;
+      created_at: string;
+    };
   };
 
   revalidatePath(`/messages/${parsed.data.conversationId}`);
@@ -89,7 +96,9 @@ export async function sendMessageAction(
     };
   }
 
-  return success(undefined, { blocked: false });
+  // The delivered row is returned so the chat can show it immediately, even
+  // where the realtime channel is not available.
+  return success(undefined, { blocked: false, message: result.message ?? null });
 }
 
 export async function markConversationReadAction(conversationId: string): Promise<void> {

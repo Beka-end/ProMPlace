@@ -454,6 +454,23 @@ create policy notifications_update_own on public.notifications
   for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- ----------------------------------------------------------------------------
+-- Realtime: the chat subscribes to inserts on public.messages.  Realtime
+-- applies the SELECT policy above, so a subscriber only ever receives the
+-- messages from their own conversations.
+-- ----------------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if not exists (
+      select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
+    ) then
+      execute 'alter publication supabase_realtime add table public.messages';
+    end if;
+  end if;
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- Storage bucket for workspace files.  Object path convention:
 --   <workspace_id>/<uuid>-<file name>
 -- ----------------------------------------------------------------------------

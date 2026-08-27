@@ -55,8 +55,16 @@ export function ChatPanel({
   // react to a changed prop without an effect.
   if (state !== handledState) {
     setHandledState(state);
-    // The textarea is controlled, so clearing the draft clears the composer.
-    if (state.ok) setDraft("");
+    if (state.ok) {
+      // The textarea is controlled, so clearing the draft clears the composer.
+      setDraft("");
+      const sent = state.data?.message as ChatMessage | null | undefined;
+      if (sent?.id) {
+        setLive((current) =>
+          current.some((message) => message.id === sent.id) ? current : [...current, sent],
+        );
+      }
+    }
   }
 
   const byId = useCallback(
