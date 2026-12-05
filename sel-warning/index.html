@@ -13,7 +13,7 @@
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
   header{background:#1e2a4a;color:#fff;padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
   header h1{margin:0;font-size:20px}
-  header h1 span{font-weight:400;opacity:.75;font-size:14px;margin-left:8px}
+  header h1 .tag{font-weight:400;opacity:.75;font-size:14px;margin-left:8px}
   .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   select,button{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);cursor:pointer}
   .seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
@@ -67,12 +67,12 @@
 </head>
 <body>
 <header>
-  <h1>🏔 СельЩит <span>раннее предупреждение о селях · Иле-Алатау</span></h1>
+  <h1>🏔 <span data-i="brand"></span> <span class="tag" data-i="tagline"></span></h1>
   <div class="controls">
     <select id="place"></select>
     <div class="seg" id="mode">
-      <button data-mode="live" class="on">Реальные данные</button>
-      <button data-mode="sim">Симуляция</button>
+      <button data-mode="live" class="on" data-i="live"></button>
+      <button data-mode="sim" data-i="sim"></button>
     </div>
     <div class="seg" id="lang">
       <button data-lang="ru" class="on">RU</button>
@@ -86,23 +86,23 @@
     <div id="banner" class="banner"></div>
 
     <div class="card">
-      <h2>🏔 Риск селя <span id="selBadge" class="badge">—</span></h2>
+      <h2>🏔 <span data-i="selTitle"></span> <span id="selBadge" class="badge">—</span></h2>
       <div class="sub" id="placeNote"></div>
       <div class="kpis">
-        <div class="kpi"><div class="lbl">Что происходит</div><div class="val" id="kNow">—</div><div class="hint" id="kNowHint"></div></div>
-        <div class="kpi"><div class="lbl">Когда станет опасно</div><div class="val" id="kWhen">—</div><div class="hint" id="kWhenHint"></div></div>
-        <div class="kpi"><div class="lbl">Надёжность прогноза</div><div class="val" id="kProb">—</div><div class="hint" id="kProbHint"></div></div>
+        <div class="kpi"><div class="lbl" data-i="kNow"></div><div class="val" id="kNow">—</div><div class="hint" id="kNowHint"></div></div>
+        <div class="kpi"><div class="lbl" data-i="kWhen"></div><div class="val" id="kWhen">—</div><div class="hint" id="kWhenHint"></div></div>
+        <div class="kpi"><div class="lbl" data-i="kProb"></div><div class="val" id="kProb">—</div><div class="hint" id="kProbHint"></div></div>
       </div>
-      <div class="sub">Факторы (максимум в прогнозе на 72 ч):</div>
+      <div class="sub" data-i="factors"></div>
       <div class="chips" id="selChips"></div>
 
       <div style="margin-top:16px">
         <svg id="chart" viewBox="0 0 820 270" width="100%"></svg>
         <div class="legend">
-          <span><i style="background:#93c5fd"></i>Осадки, мм/ч</span>
-          <span><i style="background:#1d2330;height:3px"></i>Индекс риска селя</span>
-          <span><i style="background:rgba(234,88,12,.2)"></i>Разброс ансамбля (min–max)</span>
-          <span><i style="background:#ea580c;height:2px"></i>Порог «высокий» (50)</span>
+          <span><i style="background:#93c5fd"></i><span data-i="lgP"></span></span>
+          <span><i style="background:#1d2330;height:3px"></i><span data-i="lgIdx"></span></span>
+          <span><i style="background:rgba(234,88,12,.2)"></i><span data-i="lgBand"></span></span>
+          <span><i style="background:#ea580c;height:2px"></i><span data-i="lgThr"></span></span>
         </div>
       </div>
 
@@ -110,7 +110,7 @@
     </div>
 
     <div class="card">
-      <h2>🔥 Риск пожара <span id="fireBadge" class="badge">—</span> <span class="sub">· расширение: тот же движок, те же данные</span></h2>
+      <h2>🔥 <span data-i="fireTitle"></span> <span id="fireBadge" class="badge">—</span> <span class="sub" data-i="fireSub"></span></h2>
       <div class="chips" id="fireChips" style="margin-top:10px"></div>
       <div class="todo" id="fireTodo"></div>
     </div>
@@ -123,7 +123,7 @@
         <div class="clock" id="pClock">--:--</div>
         <div class="date" id="pDate"></div>
         <div class="notif" id="notif">
-          <div class="app"><i></i>СельЩит · сейчас</div>
+          <div class="app"><i></i><span id="nApp"></span></div>
           <b id="nTitle"></b>
           <span id="nBody"></span>
         </div>
@@ -131,94 +131,173 @@
       </div>
     </div>
     <div class="phone-ctrl">
-      <button id="btnNotify">🔔 Уведомление в браузере</button>
+      <button id="btnNotify" data-i="notifyBtn"></button>
     </div>
-    <p class="sub" style="text-align:center;margin-top:10px">При внедрении то же сообщение уходит через приложение, SMS / Cell Broadcast (МЧС и операторы) и сирены.</p>
+    <p class="sub" style="text-align:center;margin-top:10px" data-i="channels"></p>
   </aside>
 </main>
 
-<footer>
-  <b>Источники данных:</b> Open-Meteo (модели ECMWF, DWD ICON, NOAA GFS), ансамблевый прогноз ECMWF ENS / ICON / GFS для оценки неопределённости.
-  Индекс риска — прототип на основе погодных условий (интенсивность и сумма осадков, высота нулевой изотермы, влажность почвы, таяние снега);
-  пороги ориентировочные и требуют калибровки по данным Казселезащиты МЧС РК. При реальной угрозе следуйте указаниям МЧС · 112.
-</footer>
+<footer data-i="footer"></footer>
 
 <script>
-// ---------------------------------------------------------------- config
+// ================================================================ НАСТРОЙКИ
+// Ключ NASA FIRMS (бесплатно: firms.modaps.eosdis.nasa.gov/api/map_key). Пусто = блок со спутниковыми очагами скрыт.
+const FIRMS_KEY = "";
+
 const PLACES = [
-  {id:"medeu",   name:"Медеу / Шымбулак",          lat:43.157, lon:77.059, note:"Ущелье Малой Алматинки, над городом — селезащитная плотина Медеу"},
-  {id:"bao",     name:"Большое Алматинское озеро", lat:43.050, lon:76.985, note:"Ущелье Большой Алматинки, популярный туристический маршрут"},
-  {id:"talgar",  name:"Талгар",                    lat:43.300, lon:77.240, note:"Город у выхода реки Талгар из гор"},
-  {id:"kaskelen",name:"Каскелен",                  lat:43.200, lon:76.620, note:"Город у выхода реки Каскелен из гор"},
+  {id:"medeu",   lat:43.157, lon:77.059,
+   ru:{name:"Медеу / Шымбулак", note:"Ущелье Малой Алматинки, над городом — селезащитная плотина Медеу"},
+   kz:{name:"Медеу / Шымбұлақ", note:"Кіші Алматы шатқалы, қаланың үстінде — Медеудің селден қорғау бөгеті"}},
+  {id:"bao",     lat:43.050, lon:76.985,
+   ru:{name:"Большое Алматинское озеро", note:"Ущелье Большой Алматинки, популярный туристический маршрут"},
+   kz:{name:"Үлкен Алматы көлі", note:"Үлкен Алматы шатқалы, танымал туристік бағыт"}},
+  {id:"talgar",  lat:43.300, lon:77.240,
+   ru:{name:"Талгар", note:"Город у выхода реки Талгар из гор"},
+   kz:{name:"Талғар", note:"Талғар өзені таудан шығатын жердегі қала"}},
+  {id:"kaskelen",lat:43.200, lon:76.620,
+   ru:{name:"Каскелен", note:"Город у выхода реки Каскелен из гор"},
+   kz:{name:"Қаскелең", note:"Қаскелең өзені таудан шығатын жердегі қала"}},
 ];
 const HIGH = 50; // порог «высокий риск»
 const LEVELS = [
-  {min:75, ru:"ЧРЕЗВЫЧАЙНЫЙ", kz:"ӨТЕ ЖОҒАРЫ", color:"var(--ext)", bg:"#fef2f2"},
-  {min:50, ru:"ВЫСОКИЙ",      kz:"ЖОҒАРЫ",     color:"var(--high)",bg:"#fff7ed"},
-  {min:25, ru:"УМЕРЕННЫЙ",    kz:"ОРТАША",     color:"var(--mod)", bg:"#fefce8"},
-  {min:0,  ru:"НИЗКИЙ",       kz:"ТӨМЕН",      color:"var(--low)", bg:"#f0fdf4"},
+  {min:75, ru:"ОЧЕНЬ ОПАСНО", kz:"ӨТЕ ҚАУІПТІ", color:"var(--ext)", bg:"#fef2f2"},
+  {min:50, ru:"ОПАСНО",       kz:"ҚАУІПТІ",     color:"var(--high)",bg:"#fff7ed"},
+  {min:25, ru:"ОСТОРОЖНО",    kz:"АБАЙ БОЛЫҢЫЗ",     color:"var(--mod)", bg:"#fefce8"},
+  {min:0,  ru:"НЕ ОПАСНО",    kz:"ҚАУІПСІЗ",      color:"var(--low)", bg:"#f0fdf4"},
 ];
 const level = s => LEVELS.find(l => s >= l.min);
-const lvlIdx = s => LEVELS.length - 1 - LEVELS.findIndex(l => s >= l.min); // 0 low .. 3 extreme
+const lvlIdx = s => LEVELS.length - 1 - LEVELS.findIndex(l => s >= l.min); // 0 низкий .. 3 чрезвычайный
 
-const ADVICE = {
-  sel: [
-    ["Обычный режим: селевая опасность низкая.", "Перед походом в горы проверяйте прогноз."],
-    ["Следите за обновлениями прогноза.", "Не ставьте палатки у русел рек и в узких ущельях.", "Заранее узнайте путь на возвышенность."],
-    ["Откажитесь от походов в ущелья (Малая и Большая Алматинка, Талгар, Каскелен).", "Не находитесь у русел рек и на мостах.", "Жителям предгорий: соберите документы, лекарства, воду.", "Держите телефон заряженным, следите за сообщениями МЧС."],
-    ["Немедленно уйдите от русла реки на возвышенность — в сторону склона, а не вдоль реки.", "Не пытайтесь переходить реку или переезжать затопленную дорогу.", "Помогите пожилым соседям и детям.", "Звоните 112."],
-  ],
-  fire: [
-    ["Пожарная опасность низкая."],
+// ================================================================ ТЕКСТЫ RU / KZ
+const T = {
+ ru: {
+  brand:"СельЩит", tagline:"заранее предупреждаем о селях в горах Алматы", live:"Реальные данные", sim:"Симуляция",
+  selTitle:"Риск селя", fireTitle:"Риск пожара", fireSub:"· тот же сервис предупреждает и о пожарах",
+  kNow:"Сейчас", kWhen:"Когда станет опасно", kProb:"Насколько точно",
+  factors:"Почему такой прогноз (ближайшие 3 дня):",
+  lgP:"Дождь (мм в час)", lgIdx:"Уровень опасности", lgBand:"От лучшего до худшего варианта прогноза", lgThr:"Линия опасности",
+  notifyBtn:"🔔 Уведомление в браузере",
+  channels:"В жизни это сообщение получат все: в приложении, по SMS от МЧС и через сирены.",
+  footer:"<b>Откуда данные:</b> прогнозы погоды мировых метеослужб (Европа — ECMWF, Германия — DWD, США — NOAA) через сервис Open-Meteo и спутники NASA (пожары). Это учебный прототип: опасность считается по погоде — сильный дождь, жара в горах (тают ледники), мокрая земля, тающий снег. Перед настоящим запуском правила нужно проверить вместе с Казселезащитой МЧС. При опасности слушайте МЧС и звоните 112.",
+  simBanner:"🧪 <b>ПРИМЕР (не настоящие данные):</b> лето, 10 дней жары без дождя, потом сильный ливень. Показываем, как система предупреждает заранее.",
+  liveErr:e=>`Нет интернета или сервис не ответил (${e}). Показываем пример.`,
+  nowHint:(s,p)=>`Опасность: ${s} из 100. Дождь за последние сутки: ${p} мм`,
+  dangerNow:"уже сейчас", inH:r=>`через ~${r} ч`, notExpected:"не ожидается",
+  whenHint:(t,ens)=>`Примерно ${t}${ens?". Разные прогнозы дают разное время, поэтому указан промежуток":""}`,
+  noCross:(m,t)=>`В ближайшие 3 дня опасности нет. Самый неспокойный момент: ${t} (${m} из 100)`,
+  conf:p=>p>=70?"почти наверняка":p>=30?"возможно":"маловероятно",
+  probHint:(c,k,n,m)=>`${c}: мы проверили ${n} вариантов прогноза погоды — опасность есть в ${k} из них`,
+  na:"нет данных", noEns:"Не удалось сверить с другими прогнозами",
+  synth:"пример",
+  cR3:"🌧 Самый сильный ливень (за 3 часа)", cR24:"☔ Дождь за сутки", cFL:"🧊 В горах тепло до высоты", cSM:"🟫 Насколько мокрая земля", mm:"мм", m:"м",
+  todo:lv=>"✅ Что делать", todoFire:"✅ Что делать",
+  fT:"🌡 Температура", fRH:"💧 Влажность воздуха", fW:"💨 Ветер", kmh:"км/ч", fDry:"☀️ Дней без дождя",
+  fSnow:"❄️ Лежит снег — пожар маловероятен", fPeak:"🕒 Самое опасное время",
+  firms:(n,d)=>n?`🛰 Очаги NASA FIRMS за 5 дней (100 км): <b>${n}</b>, ближайший <b>${d} км</b>`:"🛰 NASA FIRMS: очагов в радиусе 100 км за 5 дней нет",
+  firmsErr:"🛰 NASA FIRMS: не удалось загрузить",
+  chNow:"сейчас", chPast:"что было (2 дня)", chFc:"прогноз (3 дня)",
+  app:"СельЩит · сейчас",
+  aTitle:lv=>`⚠️ Сель: ${lv}`,
+  aBody:(p,w,pr)=>`${p}. Сель возможен ${w}. Вероятность: ${pr}. Не ходите в ущелья, отойдите от реки повыше. Помощь: 112.`,
+  aOk:p=>`${p}: селевая опасность низкая. Хорошего дня!`,
+  sms:"SMS от МЧС: Возможен сель. Не подходите к рекам. 112",
+  locale:"ru-RU",
+  advice:{
+   sel:[
+    ["Всё спокойно.","Перед походом в горы загляните сюда."],
+    ["Следите за обновлениями прогноза.","Не ставьте палатки у русел рек и в узких ущельях.","Заранее узнайте, как быстро подняться повыше."],
+    ["Не ходите в ущелья (Малая и Большая Алматинка, Талгар, Каскелен).","Не стойте у рек и на мостах.","Жителям предгорий: соберите документы, лекарства, воду.","Держите телефон заряженным, следите за сообщениями МЧС."],
+    ["Сразу уходите от реки вверх по склону — не вдоль реки.","Не пытайтесь переходить реку или переезжать затопленную дорогу.","Помогите пожилым соседям и детям.","Звоните 112."]],
+   fire:[
+    ["Пожара можно не бояться."],
     ["Разводите огонь только в оборудованных местах и полностью тушите костры."],
-    ["Не разводите костры, не жгите траву и мусор.", "Не оставляйте стекло и окурки на склонах."],
-    ["Полный запрет на огонь в горах и лесу.", "Увидели дым — сообщите в 112 и уходите против ветра."],
-  ],
-};
-const ALERT = {
-  ru: {
-    title: (lv) => `⚠️ Угроза селя: ${lv.ru}`,
-    body: (p, when, prob) => `${p.name}. ${when}. Надёжность прогноза: ${prob}. Не выходите в ущелья, уйдите от русла реки на возвышенность. Экстренно: 112.`,
-    ok: (p) => `${p.name}: селевая опасность низкая. Хорошего дня!`,
-    sms: "SMS от МЧС: Угроза селя. Не приближайтесь к руслам рек. 112",
-  },
-  kz: {
-    title: (lv) => `⚠️ Сел қаупі: ${lv.kz}`,
-    body: (p, when, prob) => `${p.name}. ${when}. Болжам сенімділігі: ${prob}. Шатқалдарға бармаңыз, өзен арнасынан алыс биік жерге көтеріліңіз. Төтенше жағдайда: 112.`,
-    ok: (p) => `${p.name}: сел қаупі төмен.`,
-    sms: "ТЖМ SMS: Сел қаупі. Өзен арналарына жақындамаңыз. 112",
-  },
+    ["Не разводите костры, не жгите траву и мусор.","Не оставляйте стекло и окурки на склонах."],
+    ["Полный запрет на огонь в горах и лесу.","Увидели дым — сообщите в 112 и уходите против ветра."]]},
+ },
+ kz: {
+  brand:"СелҚалқан", tagline:"Алматы тауларындағы сел туралы алдын ала ескертеміз", live:"Нақты деректер", sim:"Симуляция",
+  selTitle:"Сел қаупі", fireTitle:"Өрт қаупі", fireSub:"· бұл сервис өрт туралы да ескертеді",
+  kNow:"Қазір", kWhen:"Қашан қауіпті болады", kProb:"Қаншалықты нақты",
+  factors:"Болжам неге осындай (алдағы 3 күн):",
+  lgP:"Жаңбыр (сағатына мм)", lgIdx:"Қауіп деңгейі", lgBand:"Болжамның ең жақсы мен ең жаман нұсқасы", lgThr:"Қауіп сызығы",
+  notifyBtn:"🔔 Браузердегі хабарландыру",
+  channels:"Шын өмірде бұл хабарды бәрі алады: қосымшада, ТЖМ-нің SMS-і арқылы және сиреналармен.",
+  footer:"<b>Деректер қайдан:</b> әлемдік метеоқызметтердің ауа райы болжамы (Еуропа — ECMWF, Германия — DWD, АҚШ — NOAA) Open-Meteo сервисі арқылы және NASA спутниктері (өрттер). Бұл оқу прототипі: қауіп ауа райы бойынша есептеледі — қатты жаңбыр, таудағы ыстық (мұздықтар ериді), дымқыл жер, еріген қар. Шын іске қоспас бұрын ережелерді ТЖМ «Қазселденқорғау» мекемесімен бірге тексеру керек. Қауіп кезінде ТЖМ-ді тыңдаңыз және 112-ге қоңырау шалыңыз.",
+  simBanner:"🧪 <b>МЫСАЛ (нақты деректер емес):</b> жаз, 10 күн жаңбырсыз ыстық, содан кейін қатты нөсер. Жүйе қалай алдын ала ескертетінін көрсетеміз.",
+  liveErr:e=>`Интернет жоқ немесе сервис жауап бермеді (${e}). Мысал көрсетілді.`,
+  nowHint:(s,p)=>`Қауіп: 100-ден ${s}. Соңғы тәуліктегі жаңбыр: ${p} мм`,
+  dangerNow:"қазірдің өзінде", inH:r=>`~${r} сағаттан кейін`, notExpected:"күтілмейді",
+  whenHint:(t,ens)=>`Шамамен ${t}${ens?". Әр болжам әр уақыт береді, сондықтан аралық көрсетілген":""}`,
+  noCross:(m,t)=>`Алдағы 3 күнде қауіп жоқ. Ең мазасыз сәт: ${t} (100-ден ${m})`,
+  conf:p=>p>=70?"сөзсіз дерлік":p>=30?"мүмкін":"екіталай",
+  probHint:(c,k,n,m)=>`${c}: біз ауа райы болжамының ${n} нұсқасын тексердік — олардың ${k}-інде қауіп бар`,
+  na:"дерек жоқ", noEns:"Басқа болжамдармен салыстыру мүмкін болмады",
+  synth:"мысал",
+  cR3:"🌧 Ең қатты нөсер (3 сағатта)", cR24:"☔ Тәуліктегі жаңбыр", cFL:"🧊 Тауда жылы ауа биіктігі", cSM:"🟫 Жер қаншалықты дымқыл", mm:"мм", m:"м",
+  todo:lv=>"✅ Не істеу керек", todoFire:"✅ Не істеу керек",
+  fT:"🌡 Температура", fRH:"💧 Ауа ылғалдылығы", fW:"💨 Жел", kmh:"км/сағ", fDry:"☀️ Жаңбырсыз күндер",
+  fSnow:"❄️ Қар жатыр — өрт екіталай", fPeak:"🕒 Ең қауіпті уақыт",
+  firms:(n,d)=>n?`🛰 NASA FIRMS ошақтары, 5 күн (100 км): <b>${n}</b>, ең жақыны <b>${d} км</b>`:"🛰 NASA FIRMS: 5 күнде 100 км радиуста ошақ жоқ",
+  firmsErr:"🛰 NASA FIRMS: жүктеу мүмкін болмады",
+  chNow:"қазір", chPast:"не болды (2 күн)", chFc:"болжам (3 күн)",
+  app:"СелҚалқан · қазір",
+  aTitle:lv=>`⚠️ Сел: ${lv}`,
+  aBody:(p,w,pr)=>`${p}. Сел ${w} болуы мүмкін. Ықтималдығы: ${pr}. Шатқалдарға бармаңыз, өзеннен алыс биікке шығыңыз. Көмек: 112.`,
+  aOk:p=>`${p}: сел қаупі төмен.`,
+  sms:"ТЖМ SMS: Сел болуы мүмкін. Өзенге жақындамаңыз. 112",
+  locale:"kk-KZ",
+  advice:{
+   sel:[
+    ["Бәрі тыныш.","Тауға шықпас бұрын осында қараңыз."],
+    ["Болжам жаңартуларын қадағалаңыз.","Өзен арналары мен тар шатқалдарда шатыр тікпеңіз.","Биік жерге шығатын жолды алдын ала біліп алыңыз."],
+    ["Шатқалдарға (Кіші және Үлкен Алматы, Талғар, Қаскелең) бармаңыз.","Өзен арналары мен көпірлердің жанында болмаңыз.","Тау бөктеріндегі тұрғындар: құжаттарды, дәрі-дәрмекті, суды дайындаңыз.","Телефонды зарядта ұстаңыз, ТЖМ хабарламаларын қадағалаңыз."],
+    ["Өзеннен дереу беткейді бойлай жоғары кетіңіз — өзен бойымен емес.","Өзеннен немесе су басқан жолдан өтуге тырыспаңыз.","Қарт көршілерге және балаларға көмектесіңіз.","112-ге қоңырау шалыңыз."]],
+   fire:[
+    ["Өрттен қорықпауға болады."],
+    ["Отты тек арнайы жабдықталған жерде жағып, толық сөндіріңіз."],
+    ["От жақпаңыз, шөп пен қоқысты өртемеңіз.","Беткейлерде шыны мен темекі тұқылын қалдырмаңыз."],
+    ["Тауда және орманда от жағуға толық тыйым салынады.","Түтін көрсеңіз — 112-ге хабарлап, желге қарсы бағытта кетіңіз."]]},
+ },
 };
 
-// ---------------------------------------------------------------- state
-let state = {place: PLACES[0], mode: "live", lang: "ru", result: null};
+// ================================================================ состояние
+let state = {place: PLACES[0], mode: "live", lang: "ru", result: null, firms: null};
+const L = () => T[state.lang];
+const pname = p => p[state.lang].name;
 
-// ---------------------------------------------------------------- helpers
+// ================================================================ утилиты
 const $ = id => document.getElementById(id);
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const sumBack = (arr, i, n) => { let s = 0; for (let k = Math.max(0, i - n + 1); k <= i; k++) s += arr[k] || 0; return s; };
-const fmtTime = t => new Date(t).toLocaleString("ru-RU", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+const KZ_M = ["қаң","ақп","нау","сәу","мам","мау","шіл","там","қыр","қаз","қар","жел"];
+const KZ_MF = ["қаңтар","ақпан","наурыз","сәуір","мамыр","маусым","шілде","тамыз","қыркүйек","қазан","қараша","желтоқсан"];
+const KZ_WD = ["жексенбі","дүйсенбі","сейсенбі","сәрсенбі","бейсенбі","жұма","сенбі"];
+const hhmm = d => `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+const fmtDay = t => { const d = new Date(t); return state.lang === "kz" ? `${d.getDate()} ${KZ_M[d.getMonth()]}` : d.toLocaleDateString("ru-RU", {day:"numeric", month:"short"}); };
+const fmtTime = t => `${fmtDay(t)}, ${hhmm(new Date(t))}`;
+const fmtLongDate = d => state.lang === "kz" ? `${d.getDate()} ${KZ_MF[d.getMonth()]}, ${KZ_WD[d.getDay()]}` : d.toLocaleDateString("ru-RU", {weekday:"long", day:"numeric", month:"long"});
 const pct = (arr, q) => { const a = [...arr].sort((x,y)=>x-y); return a[Math.min(a.length-1, Math.max(0, Math.round(q*(a.length-1))))]; };
+const kmBetween = (a1, o1, a2, o2) => { const r = Math.PI/180, x = Math.sin((a2-a1)*r/2)**2 + Math.cos(a1*r)*Math.cos(a2*r)*Math.sin((o2-o1)*r/2)**2; return 6371*2*Math.asin(Math.sqrt(x)); };
 
-// ---------------------------------------------------------------- risk model
+// ================================================================ модель риска
 // Индекс риска селя 0..100 (прототип, пороги ориентировочные)
 function selScore(h, i, P) {
   const r3 = sumBack(P, i, 3), r24 = sumBack(P, i, 24);
-  const rain   = clamp01(r3 / 20) * 45 + clamp01(r24 / 50) * 20;            // ливень и суммарные осадки
-  const fl     = h.FL[i];
-  const melt   = fl == null ? 0 : clamp01((fl - 3500) / 1200) * 20;          // высокая нулевая изотерма: таяние ледников, дождь вместо снега
-  const sm     = h.SM[i];
-  const soil   = sm == null ? 0 : clamp01((sm - 0.20) / 0.20) * 10;          // насыщенная почва
+  const rain = clamp01(r3 / 20) * 45 + clamp01(r24 / 50) * 20;                 // ливень и суммарные осадки
+  const fl = h.FL[i];
+  const melt = fl == null ? 0 : clamp01((fl - 3500) / 1200) * 20;              // высокая нулевая изотерма
+  const sm = h.SM[i];
+  const soil = sm == null ? 0 : clamp01((sm - 0.20) / 0.20) * 10;              // насыщенная почва
   const sdPrev = h.SD[Math.max(0, i - 24)], sd = h.SD[i];
-  const snow   = (sdPrev == null || sd == null) ? 0 : clamp01((sdPrev - sd) / 0.15) * 5; // таяние снега за сутки
+  const snow = (sdPrev == null || sd == null) ? 0 : clamp01((sdPrev - sd) / 0.15) * 5; // таяние снега
   return Math.round(Math.min(100, rain + melt + soil + snow));
 }
-// Индекс пожарной опасности 0..100 (жарко + сухо + ветрено + давно не было дождя)
+// Индекс пожарной опасности 0..100
 function fireScore(h, i) {
-  const T = h.T[i] ?? 0, RH = h.RH[i] ?? 100, W = h.W[i] ?? 0;
+  const t = h.T[i] ?? 0, RH = h.RH[i] ?? 100, W = h.W[i] ?? 0;
   let dryH = 0; for (let k = i; k >= 0 && (h.P[k] || 0) < 1; k--) dryH++;
-  let s = clamp01((T - 15) / 20) * 35 + clamp01((60 - RH) / 45) * 30 + clamp01(W / 40) * 20 + clamp01(dryH / 24 / 14) * 15;
-  if ((h.SD[i] || 0) > 0.05) s *= 0.2; // снег на земле
+  let s = clamp01((t - 15) / 20) * 35 + clamp01((60 - RH) / 45) * 30 + clamp01(W / 40) * 20 + clamp01(dryH / 24 / 14) * 15;
+  if ((h.SD[i] || 0) > 0.05) s *= 0.2;
   return {score: Math.round(s), dryDays: Math.floor(dryH / 24)};
 }
 
@@ -226,14 +305,11 @@ function analyse(h, ens, source) {
   const n = h.t.length, now = Date.now();
   let nowIdx = 0; for (let i = 0; i < n; i++) if (h.t[i] <= now) nowIdx = i;
   const end = Math.min(n - 1, nowIdx + 72);
-
   const sel = h.t.map((_, i) => selScore(h, i, h.P));
   const fire = h.t.map((_, i) => fireScore(h, i));
-
   let firstHigh = -1; for (let i = nowIdx; i <= end; i++) if (sel[i] >= HIGH) { firstHigh = i; break; }
   let maxSel = 0, maxSelIdx = nowIdx; for (let i = nowIdx; i <= end; i++) if (sel[i] > maxSel) { maxSel = sel[i]; maxSelIdx = i; }
 
-  // ансамбль: для каждого сценария пересчитываем индекс с его осадками
   let prob = null, members = 0, band = null, crossHours = [];
   if (ens && ens.length) {
     members = ens.length;
@@ -251,8 +327,6 @@ function analyse(h, ens, source) {
     }
     prob = Math.round(100 * hits / members);
   }
-
-  // фактор-максимумы на 72 ч
   let r3 = 0, r24 = 0, fl = null, sm = null;
   for (let i = nowIdx; i <= end; i++) {
     r3 = Math.max(r3, sumBack(h.P, i, 3)); r24 = Math.max(r24, sumBack(h.P, i, 24));
@@ -261,31 +335,20 @@ function analyse(h, ens, source) {
   }
   let maxFire = fire[nowIdx], maxFireIdx = nowIdx;
   for (let i = nowIdx; i <= end; i++) if (fire[i].score > maxFire.score) { maxFire = fire[i]; maxFireIdx = i; }
-
   return {h, sel, fire, nowIdx, end, firstHigh, maxSel, maxSelIdx, prob, members, band, crossHours,
           factors:{r3, r24, fl, sm}, maxFire, maxFireIdx, source};
 }
 
-// ---------------------------------------------------------------- data: live
-async function fetchJSON(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
-}
+// ================================================================ реальные данные
+async function fetchJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }
 async function loadLive(p) {
   const base = `latitude=${p.lat}&longitude=${p.lon}&timezone=auto`;
   const fc = await fetchJSON(`https://api.open-meteo.com/v1/forecast?${base}&past_days=14&forecast_days=3` +
     `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,freezing_level_height,soil_moisture_0_to_1cm,snow_depth`);
   const off = (fc.utc_offset_seconds || 0) * 1000;
-  const toEpoch = s => Date.parse(s + "Z") - off;
-  const H = fc.hourly;
-  const h = {
-    t: H.time.map(toEpoch), P: H.precipitation.map(v => v ?? 0), T: H.temperature_2m, RH: H.relative_humidity_2m,
-    W: H.wind_speed_10m, FL: H.freezing_level_height || H.time.map(() => null),
-    SM: H.soil_moisture_0_to_1cm || H.time.map(() => null), SD: H.snow_depth || H.time.map(() => null),
-  };
-
-  // ансамбль — пробуем несколько моделей
+  const H = fc.hourly, nul = H.time.map(() => null);
+  const h = {t: H.time.map(s => Date.parse(s + "Z") - off), P: H.precipitation.map(v => v ?? 0), T: H.temperature_2m,
+    RH: H.relative_humidity_2m, W: H.wind_speed_10m, FL: H.freezing_level_height || nul, SM: H.soil_moisture_0_to_1cm || nul, SD: H.snow_depth || nul};
   let ens = null, ensModel = null;
   for (const model of ["ecmwf_ifs025", "icon_seamless", "gfs_seamless"]) {
     try {
@@ -294,18 +357,28 @@ async function loadLive(p) {
       const et = e.hourly.time.map(s => Date.parse(s + "Z") - (e.utc_offset_seconds || 0) * 1000);
       const keys = Object.keys(e.hourly).filter(k => k.startsWith("precipitation"));
       if (keys.length < 5) continue;
-      ens = keys.map(k => {
-        const arr = h.t.map(() => null);
-        e.hourly[k].forEach((v, j) => { const i = idx.get(et[j]); if (i != null) arr[i] = v ?? 0; });
-        return arr;
-      });
+      ens = keys.map(k => { const arr = h.t.map(() => null); e.hourly[k].forEach((v, j) => { const i = idx.get(et[j]); if (i != null) arr[i] = v ?? 0; }); return arr; });
       ensModel = model; break;
-    } catch (_) { /* следующая модель */ }
+    } catch (_) {}
   }
   return analyse(h, ens, {kind:"live", ensModel});
 }
+// NASA FIRMS: спутниковые очаги пожаров в радиусе 100 км за 5 дней
+async function loadFirms(p) {
+  if (!FIRMS_KEY) return null;
+  try {
+    const bbox = [p.lon - 1.3, p.lat - 0.95, p.lon + 1.3, p.lat + 0.95].map(v => v.toFixed(2)).join(",");
+    const r = await fetch(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FIRMS_KEY}/VIIRS_SNPP_NRT/${bbox}/5`);
+    if (!r.ok) throw 0;
+    const rows = (await r.text()).trim().split("\n"), head = rows.shift().split(",");
+    const la = head.indexOf("latitude"), lo = head.indexOf("longitude");
+    if (la < 0) throw 0;
+    const d = rows.map(l => l.split(",")).map(c => kmBetween(p.lat, p.lon, +c[la], +c[lo])).filter(x => x <= 100);
+    return {count: d.length, nearest: d.length ? Math.round(Math.min(...d)) : null};
+  } catch (_) { return {error: true}; }
+}
 
-// ---------------------------------------------------------------- data: simulation
+// ================================================================ симуляция
 function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 function loadSim() {
   const now = new Date(); now.setMinutes(0, 0, 0);
@@ -330,141 +403,132 @@ function loadSim() {
   const r = rng(42), ens = [];
   for (let m = 0; m < 30; m++) {
     const shift = Math.round((r() - 0.5) * 8), scale = 0.35 + r() * 1.1;
-    ens.push(h.t.map((_, i) => {
-      const k = hours[i]; if (k <= 0) return null;
-      const j = k - 16 - shift;
-      return (j >= 0 && j < storm.length) ? +(storm[j] * scale).toFixed(1) : 0;
-    }));
+    ens.push(h.t.map((_, i) => { const k = hours[i]; if (k <= 0) return null; const j = k - 16 - shift; return (j >= 0 && j < storm.length) ? +(storm[j] * scale).toFixed(1) : 0; }));
   }
-  return analyse(h, ens, {kind:"sim", ensModel:"синтетический ансамбль"});
+  return analyse(h, ens, {kind:"sim", ensModel:"synth"});
 }
 
-// ---------------------------------------------------------------- render
+// ================================================================ отрисовка
 function renderChart(res) {
-  const svg = $("chart"), W = 820, H = 270, L = 40, R = 40, T = 14, B = 34;
+  const t = L(), svg = $("chart"), W = 820, H = 270, Lm = 40, R = 40, Tm = 14, B = 34;
   const from = Math.max(0, res.nowIdx - 48), to = res.end, n = to - from + 1;
-  const x = i => L + (i - from) / Math.max(1, n - 1) * (W - L - R);
-  const ys = s => T + (1 - s / 100) * (H - T - B);
+  const x = i => Lm + (i - from) / Math.max(1, n - 1) * (W - Lm - R);
+  const ys = s => Tm + (1 - s / 100) * (H - Tm - B);
   const pMax = Math.max(5, ...res.h.P.slice(from, to + 1));
-  const yp = v => H - B - v / pMax * (H - T - B);
-  const bw = (W - L - R) / n * 0.8;
+  const yp = v => H - B - v / pMax * (H - Tm - B);
+  const bw = (W - Lm - R) / n * 0.8;
   let g = "";
-  // сетка
-  for (const s of [0, 25, 50, 75, 100]) g += `<line x1="${L}" x2="${W-R}" y1="${ys(s)}" y2="${ys(s)}" stroke="#f1f5f9"/><text x="${W-R+6}" y="${ys(s)+4}">${s}</text>`;
-  g += `<text x="${L-6}" y="${T+4}" text-anchor="end">${pMax.toFixed(0)}</text><text x="${L-6}" y="${H-B+4}" text-anchor="end">0</text>`;
-  // осадки
+  for (const s of [0, 25, 50, 75, 100]) g += `<line x1="${Lm}" x2="${W-R}" y1="${ys(s)}" y2="${ys(s)}" stroke="#f1f5f9"/><text x="${W-R+6}" y="${ys(s)+4}">${s}</text>`;
+  g += `<text x="${Lm-6}" y="${Tm+4}" text-anchor="end">${pMax.toFixed(0)}</text><text x="${Lm-6}" y="${H-B+4}" text-anchor="end">0</text>`;
   for (let i = from; i <= to; i++) { const v = res.h.P[i]; if (v > 0) g += `<rect x="${x(i)-bw/2}" y="${yp(v)}" width="${bw}" height="${H-B-yp(v)}" fill="#93c5fd"/>`; }
-  // ансамблевый коридор
   if (res.band) {
     let top = "", bot = "";
     for (let i = res.nowIdx; i <= to; i++) { const [a, b] = res.band[i]; if (isFinite(a)) { top += `${x(i)},${ys(b)} `; bot = `${x(i)},${ys(a)} ` + bot; } }
     if (top) g += `<polygon points="${top}${bot}" fill="rgba(234,88,12,.18)"/>`;
   }
-  // порог
-  g += `<line x1="${L}" x2="${W-R}" y1="${ys(HIGH)}" y2="${ys(HIGH)}" stroke="#ea580c" stroke-dasharray="5 4"/>`;
-  // индекс
+  g += `<line x1="${Lm}" x2="${W-R}" y1="${ys(HIGH)}" y2="${ys(HIGH)}" stroke="#ea580c" stroke-dasharray="5 4"/>`;
   let path = ""; for (let i = from; i <= to; i++) path += `${i === from ? "M" : "L"}${x(i)},${ys(res.sel[i])}`;
   g += `<path d="${path}" fill="none" stroke="#1d2330" stroke-width="2.2"/>`;
-  // сейчас
-  g += `<line x1="${x(res.nowIdx)}" x2="${x(res.nowIdx)}" y1="${T}" y2="${H-B}" stroke="#3b5bdb" stroke-width="1.5"/><text x="${x(res.nowIdx)+4}" y="${T+10}" style="fill:#3b5bdb">сейчас</text>`;
+  g += `<line x1="${x(res.nowIdx)}" x2="${x(res.nowIdx)}" y1="${Tm}" y2="${H-B}" stroke="#3b5bdb" stroke-width="1.5"/><text x="${x(res.nowIdx)+4}" y="${Tm+10}" style="fill:#3b5bdb">${t.chNow}</text>`;
   if (res.firstHigh >= 0) g += `<circle cx="${x(res.firstHigh)}" cy="${ys(res.sel[res.firstHigh])}" r="5" fill="#ea580c"/>`;
-  // ось времени
   for (let i = from; i <= to; i++) {
     const d = new Date(res.h.t[i]);
-    if (d.getHours() % 12 === 0) g += `<line x1="${x(i)}" x2="${x(i)}" y1="${H-B}" y2="${H-B+4}" stroke="#cbd5e1"/><text x="${x(i)}" y="${H-B+16}" text-anchor="middle">${d.toLocaleDateString("ru-RU",{day:"numeric",month:"short"})} ${String(d.getHours()).padStart(2,"0")}:00</text>`;
+    if (d.getHours() % 12 === 0) g += `<line x1="${x(i)}" x2="${x(i)}" y1="${H-B}" y2="${H-B+4}" stroke="#cbd5e1"/><text x="${x(i)}" y="${H-B+16}" text-anchor="middle">${fmtDay(d)} ${String(d.getHours()).padStart(2,"0")}:00</text>`;
   }
-  g += `<text x="${(L + x(res.nowIdx))/2}" y="${H-4}" text-anchor="middle">последние 48 ч</text><text x="${(x(res.nowIdx) + W - R)/2}" y="${H-4}" text-anchor="middle">прогноз 72 ч</text>`;
+  g += `<text x="${(Lm + x(res.nowIdx))/2}" y="${H-4}" text-anchor="middle">${t.chPast}</text><text x="${(x(res.nowIdx) + W - R)/2}" y="${H-4}" text-anchor="middle">${t.chFc}</text>`;
   svg.innerHTML = g;
 }
 
-function whenText(res, lang) {
-  const kz = lang === "kz";
-  if (res.sel[res.nowIdx] >= HIGH) return kz ? "Қауіп қазір бар" : "Опасно уже сейчас";
+function whenText(res) {
+  const t = L();
+  if (res.sel[res.nowIdx] >= HIGH) return t.dangerNow;
   if (res.firstHigh < 0) return null;
-  const hrs = res.firstHigh - res.nowIdx;
-  let range = `${hrs}`;
+  let range = `${res.firstHigh - res.nowIdx}`;
   if (res.crossHours.length >= 3) { const a = pct(res.crossHours, .1), b = pct(res.crossHours, .9); range = a === b ? `${a}` : `${a}–${b}`; }
-  return kz ? `Қауіпті кезең ~${range} сағаттан кейін` : `Опасно через ~${range} ч`;
+  return t.inH(range);
+}
+
+function applyStatic() {
+  const t = L();
+  document.documentElement.lang = state.lang === "kz" ? "kk" : "ru";
+  document.title = `${t.brand} — ${t.tagline}`;
+  document.querySelectorAll("[data-i]").forEach(el => el.innerHTML = t[el.dataset.i]);
+  const sel = $("place"), v = state.place.id;
+  sel.innerHTML = PLACES.map(p => `<option value="${p.id}">${pname(p)}</option>`).join(""); sel.value = v;
 }
 
 function render() {
+  applyStatic();
   const res = state.result; if (!res) return;
-  const p = state.place, lang = state.lang;
-  $("placeNote").textContent = `${p.name} · ${p.note} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`;
+  const t = L(), lg = state.lang, p = state.place;
+  $("placeNote").textContent = `${pname(p)} · ${p[lg].note} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`;
 
   const b = $("banner");
-  if (res.source.kind === "sim") { b.className = "banner sim"; b.innerHTML = "🧪 <b>СИМУЛЯЦИЯ:</b> июль, 10 дней жары без дождя, затем грозовой ливень. Данные синтетические — для демонстрации работы системы."; }
-  else if (res.source.error) { b.className = "banner err"; b.textContent = res.source.error; }
+  if (res.source.kind === "sim") { b.className = "banner sim"; b.innerHTML = t.simBanner; }
+  else if (res.source.error) { b.className = "banner err"; b.textContent = t.liveErr(res.source.error); }
   else b.className = "banner";
 
-  // текущее
-  const cur = res.sel[res.nowIdx], curLv = level(cur);
-  const peakLv = level(res.maxSel);
-  const sb = $("selBadge"); sb.textContent = `${peakLv.ru} · ${res.maxSel}`; sb.style.background = peakLv.color;
-  $("kNow").innerHTML = `<span style="color:${curLv.color}">${curLv.ru}</span>`;
-  $("kNowHint").textContent = `Индекс сейчас: ${cur}/100. Осадки за 24 ч: ${sumBack(res.h.P, res.nowIdx, 24).toFixed(1)} мм`;
-
-  const w = whenText(res, "ru");
-  $("kWhen").textContent = w ? w.replace("Опасно через ", "через ") : "не ожидается";
+  const cur = res.sel[res.nowIdx], curLv = level(cur), peakLv = level(res.maxSel);
+  const sb = $("selBadge"); sb.textContent = peakLv[lg]; sb.style.background = peakLv.color;
+  $("kNow").innerHTML = `<span style="color:${curLv.color}">${curLv[lg]}</span>`;
+  $("kNowHint").textContent = t.nowHint(cur, sumBack(res.h.P, res.nowIdx, 24).toFixed(1));
+  $("kWhen").textContent = whenText(res) || t.notExpected;
   $("kWhenHint").textContent = res.firstHigh >= 0
-    ? `Первый выход за порог: ${fmtTime(res.h.t[res.firstHigh])}${res.crossHours.length >= 3 ? " · диапазон — 10–90% сценариев ансамбля" : ""}`
-    : `Индекс не достигает «высокого» (${HIGH}) в ближайшие 72 ч. Пик: ${res.maxSel} — ${fmtTime(res.h.t[res.maxSelIdx])}`;
+    ? t.whenHint(fmtTime(res.h.t[res.firstHigh]), res.crossHours.length >= 3)
+    : t.noCross(res.maxSel, fmtTime(res.h.t[res.maxSelIdx]));
 
+  const model = res.source.ensModel === "synth" ? t.synth : res.source.ensModel;
   if (res.prob != null) {
-    const conf = res.prob >= 70 ? "высокая уверенность" : res.prob >= 30 ? "средняя уверенность" : "опасный сценарий маловероятен";
     $("kProb").textContent = `${res.prob}%`;
-    $("kProbHint").textContent = `${conf}: в ${Math.round(res.prob * res.members / 100)} из ${res.members} сценариев ансамбля (${res.source.ensModel}) риск достигает «высокого»`;
-  } else { $("kProb").textContent = "н/д"; $("kProbHint").textContent = "Ансамбль недоступен — только детерминированный прогноз"; }
+    $("kProbHint").textContent = t.probHint(t.conf(res.prob), Math.round(res.prob * res.members / 100), res.members, model);
+  } else { $("kProb").textContent = t.na; $("kProbHint").textContent = t.noEns; }
 
   const f = res.factors;
   $("selChips").innerHTML = [
-    `🌧 Ливень за 3 ч: <b>${f.r3.toFixed(1)} мм</b>`,
-    `☔ За 24 ч: <b>${f.r24.toFixed(1)} мм</b>`,
-    f.fl != null ? `🧊 Нулевая изотерма: <b>${Math.round(f.fl)} м</b>` : null,
-    f.sm != null ? `🟫 Влажность почвы: <b>${(f.sm * 100).toFixed(0)}%</b>` : null,
+    `${t.cR3}: <b>${f.r3.toFixed(1)} ${t.mm}</b>`, `${t.cR24}: <b>${f.r24.toFixed(1)} ${t.mm}</b>`,
+    f.fl != null ? `${t.cFL}: <b>${Math.round(f.fl)} ${t.m}</b>` : null,
+    f.sm != null ? `${t.cSM}: <b>${(f.sm * 100).toFixed(0)}%</b>` : null,
   ].filter(Boolean).map(s => `<span class="chip">${s}</span>`).join("");
 
   renderChart(res);
 
-  const li = lvlIdx(res.maxSel);
   const todo = $("selTodo"); todo.style.background = peakLv.bg;
-  todo.innerHTML = `<h3>✅ Что делать (${peakLv.ru.toLowerCase()} риск)</h3><ul>${ADVICE.sel[li].map(s => `<li>${s}</li>`).join("")}</ul>`;
+  todo.innerHTML = `<h3>${t.todo(peakLv[lg])}</h3><ul>${t.advice.sel[lvlIdx(res.maxSel)].map(s => `<li>${s}</li>`).join("")}</ul>`;
 
-  // пожар
-  const fr = res.maxFire, fLv = level(fr.score), fNow = res.fire[res.nowIdx];
-  const fb = $("fireBadge"); fb.textContent = `${fLv.ru} · ${fr.score}`; fb.style.background = fLv.color;
-  const hh = res.h, i = res.maxFireIdx;
+  const fr = res.maxFire, fLv = level(fr.score), fNow = res.fire[res.nowIdx], hh = res.h, i = res.maxFireIdx;
+  const fb = $("fireBadge"); fb.textContent = fLv[lg]; fb.style.background = fLv.color;
+  const fm = state.firms;
   $("fireChips").innerHTML = [
-    `🌡 Температура: <b>${hh.T[i] ?? "—"}°C</b>`, `💧 Влажность воздуха: <b>${hh.RH[i] ?? "—"}%</b>`,
-    `💨 Ветер: <b>${hh.W[i] ?? "—"} км/ч</b>`, `☀️ Дней без дождя: <b>${fNow.dryDays}</b>`,
-    (hh.SD[i] || 0) > 0.05 ? `❄️ Снег на земле — риск снижен` : null,
-    `🕒 Пик: <b>${fmtTime(hh.t[i])}</b>`,
+    `${t.fT}: <b>${hh.T[i] ?? "—"}°C</b>`, `${t.fRH}: <b>${hh.RH[i] ?? "—"}%</b>`,
+    `${t.fW}: <b>${hh.W[i] ?? "—"} ${t.kmh}</b>`, `${t.fDry}: <b>${fNow.dryDays}</b>`,
+    (hh.SD[i] || 0) > 0.05 ? t.fSnow : null, `${t.fPeak}: <b>${fmtTime(hh.t[i])}</b>`,
+    fm ? (fm.error ? t.firmsErr : t.firms(fm.count, fm.nearest)) : null,
   ].filter(Boolean).map(s => `<span class="chip">${s}</span>`).join("");
   const ft = $("fireTodo"); ft.style.background = fLv.bg;
-  ft.innerHTML = `<h3>✅ Что делать</h3><ul>${ADVICE.fire[lvlIdx(fr.score)].map(s => `<li>${s}</li>`).join("")}</ul>`;
+  ft.innerHTML = `<h3>${t.todoFire}</h3><ul>${t.advice.fire[lvlIdx(fr.score)].map(s => `<li>${s}</li>`).join("")}</ul>`;
 
   renderPhone();
 }
 
 function alertContent() {
-  const res = state.result, A = ALERT[state.lang], p = state.place;
-  const lv = level(res.maxSel);
-  if (res.maxSel < HIGH) return {title: state.lang === "kz" ? "✅ СельЩит" : "✅ СельЩит", body: A.ok(p), danger: false};
-  const prob = res.prob != null ? `${res.prob}%` : "н/д";
-  return {title: A.title(lv), body: A.body(p, whenText(res, state.lang), prob), danger: true, sms: A.sms};
+  const res = state.result, t = L(), p = pname(state.place), lv = level(res.maxSel);
+  if (res.maxSel < HIGH) return {title: `✅ ${t.brand}`, body: t.aOk(p), danger: false};
+  return {title: t.aTitle(lv[state.lang]), body: t.aBody(p, whenText(res), res.prob != null ? `${res.prob}%` : t.na), danger: true, sms: t.sms};
 }
 
 function renderPhone() {
-  const now = new Date();
+  const now = new Date(), t = L();
   $("pClock").textContent = now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
-  $("pDate").textContent = now.toLocaleDateString(state.lang === "kz" ? "kk-KZ" : "ru-RU", {weekday:"long", day:"numeric", month:"long"});
+  $("pDate").textContent = fmtLongDate(now);
+  $("nApp").textContent = t.app;
   const a = alertContent(), n = $("notif"), s = $("sms");
   n.classList.remove("show"); s.classList.remove("show");
   $("nTitle").textContent = a.title; $("nBody").textContent = a.body;
   n.querySelector(".app i").style.background = a.danger ? "#dc2626" : "#16a34a";
   s.textContent = a.sms || "";
   setTimeout(() => {
-    n.classList.add("show"); if (a.danger) { s.classList.add("show"); $("phone").classList.remove("shake"); void $("phone").offsetWidth; $("phone").classList.add("shake"); }
+    n.classList.add("show");
+    if (a.danger) { s.classList.add("show"); $("phone").classList.remove("shake"); void $("phone").offsetWidth; $("phone").classList.add("shake"); }
   }, 250);
 }
 
@@ -474,29 +538,25 @@ async function browserNotify() {
   if (!("Notification" in window)) { alert(a.title + "\n\n" + a.body); return; }
   let perm = Notification.permission;
   if (perm === "default") perm = await Notification.requestPermission();
-  if (perm === "granted") new Notification(a.title, {body: a.body});
-  else alert(a.title + "\n\n" + a.body);
+  if (perm === "granted") new Notification(a.title, {body: a.body}); else alert(a.title + "\n\n" + a.body);
 }
 
-// ---------------------------------------------------------------- load
+// ================================================================ загрузка
 async function load() {
   document.body.classList.add("loading");
   try {
-    if (state.mode === "sim") state.result = loadSim();
+    if (state.mode === "sim") { state.result = loadSim(); state.firms = null; }
     else {
+      const firmsP = loadFirms(state.place);
       try { state.result = await loadLive(state.place); }
-      catch (e) {
-        state.result = loadSim();
-        state.result.source.error = `Не удалось получить реальные данные (${e.message}). Показана симуляция.`;
-        state.result.source.kind = "fallback";
-      }
+      catch (e) { state.result = loadSim(); state.result.source = {kind:"fallback", ensModel:"synth", error: e.message}; }
+      state.firms = await firmsP;
     }
   } finally { document.body.classList.remove("loading"); }
   render();
 }
 
-// ---------------------------------------------------------------- ui
-$("place").innerHTML = PLACES.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+// ================================================================ интерфейс
 $("place").onchange = e => { state.place = PLACES.find(p => p.id === e.target.value); load(); };
 document.querySelectorAll("#mode button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === b));
@@ -504,10 +564,11 @@ document.querySelectorAll("#mode button").forEach(b => b.onclick = () => {
 });
 document.querySelectorAll("#lang button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#lang button").forEach(x => x.classList.toggle("on", x === b));
-  state.lang = b.dataset.lang; renderPhone();
+  state.lang = b.dataset.lang; render();
 });
 $("btnNotify").onclick = browserNotify;
 setInterval(() => { if (state.result) $("pClock").textContent = new Date().toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"}); }, 30000);
+applyStatic();
 load();
 </script>
 </body>
