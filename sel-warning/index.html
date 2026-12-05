@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a4a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>СельЩит — раннее предупреждение о селях</title>
 <style>
   :root{
@@ -60,6 +64,13 @@
   .phone-ctrl{text-align:center;margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   .shake{animation:shake .5s}
   @keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+  .loc{border-left:5px solid #3b5bdb}
+  .loc.far{border-left-color:var(--low)}
+  .loc.near{border-left-color:var(--high)}
+  .btn-main{background:#3b5bdb;color:#fff;border-color:#3b5bdb;font-weight:600}
+  .alerts-box{background:#fff;border-radius:14px;padding:14px;margin-top:16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .alerts-box button{width:100%}
+  .alerts-box.on button{background:#16a34a;color:#fff;border-color:#16a34a}
   footer{max-width:1280px;margin:0 auto;padding:0 24px 30px;color:var(--muted);font-size:12px}
   .muted{color:var(--muted)}
   .loading{opacity:.5;pointer-events:none}
@@ -69,6 +80,7 @@
 <header>
   <h1>🏔 <span data-i="brand"></span> <span class="tag" data-i="tagline"></span></h1>
   <div class="controls">
+    <button id="btnLocate" class="btn-main" data-i="locate"></button>
     <select id="place"></select>
     <div class="seg" id="mode">
       <button data-mode="live" class="on" data-i="live"></button>
@@ -84,6 +96,7 @@
 <main>
   <section id="content">
     <div id="banner" class="banner"></div>
+    <div id="locCard" class="card loc" style="display:none"></div>
 
     <div class="card">
       <h2>🏔 <span data-i="selTitle"></span> <span id="selBadge" class="badge">—</span></h2>
@@ -134,6 +147,7 @@
       <button id="btnNotify" data-i="notifyBtn"></button>
     </div>
     <p class="sub" style="text-align:center;margin-top:10px" data-i="channels"></p>
+    <div class="alerts-box" id="alertsBox"><button id="btnAlerts"></button><p class="sub" style="margin:8px 0 0" data-i="alertsHint"></p></div>
   </aside>
 </main>
 
@@ -158,6 +172,18 @@ const PLACES = [
    ru:{name:"Каскелен", note:"Город у выхода реки Каскелен из гор"},
    kz:{name:"Қаскелең", note:"Қаскелең өзені таудан шығатын жердегі қала"}},
 ];
+// Селеопасные реки у Алматы (места выхода рек из гор, координаты примерные)
+const ZONES = [
+  {ru:"Малая Алматинка (Медеу)",  kz:"Кіші Алматы (Медеу)",     lat:43.157, lon:77.059},
+  {ru:"Большая Алматинка (БАО)",  kz:"Үлкен Алматы (көл)",      lat:43.050, lon:76.985},
+  {ru:"Аксай",                    kz:"Ақсай",                   lat:43.100, lon:76.820},
+  {ru:"Каргалинка",               kz:"Қарғалы",                 lat:43.140, lon:76.860},
+  {ru:"Каскелен",                 kz:"Қаскелең",                lat:43.200, lon:76.620},
+  {ru:"Талгар",                   kz:"Талғар",                  lat:43.300, lon:77.240},
+  {ru:"Есик (Иссык)",             kz:"Есік",                    lat:43.330, lon:77.460},
+];
+const FAR_KM = 30;   // дальше — сель не угрожает
+const NEAR_KM = 5;   // ближе — человек у самого русла
 const HIGH = 50; // порог «высокий риск»
 const LEVELS = [
   {min:75, ru:"ОЧЕНЬ ОПАСНО", kz:"ӨТЕ ҚАУІПТІ", color:"var(--ext)", bg:"#fef2f2"},
@@ -202,6 +228,16 @@ const T = {
   aOk:p=>`${p}: селевая опасность низкая. Хорошего дня!`,
   sms:"SMS от МЧС: Возможен сель. Не подходите к рекам. 112",
   locale:"ru-RU",
+  locate:"📍 Где я?", myPlace:"📍 Моё место", locating:"Определяем ваше место…",
+  geoErr:"Не получилось определить место. Разрешите доступ к геолокации в браузере или выберите место из списка.",
+  youAre:a=>`📍 Вы здесь: <b>${a}</b>`, nearest:(z,d)=>`Ближайшая селеопасная река: <b>${z}</b> — ${d} км`,
+  farMsg:"🟢 Вы далеко от гор — сель вам не угрожает. Пожар и погоду всё равно показываем.",
+  nearMsg:"🟠 Вы совсем рядом с селеопасной рекой. Узнайте заранее, куда подняться повыше.",
+  midMsg:"Вы в зоне, где сель может дойти по руслу реки. Следите за предупреждениями.",
+  alertsOff:"🔔 Включить оповещения", alertsOn:"✅ Оповещения включены (выключить)",
+  alertsHint:"Без регистрации: всё хранится только в вашем телефоне. Проверяем каждые 15 минут, пока приложение открыто.",
+  alertsDenied:"Браузер запретил уведомления. Разрешите их в настройках сайта.",
+  fTitle:lv=>`🔥 Пожар: ${lv}`, fBody:p=>`${p}. Жарко, сухо и ветрено — пожар начинается легко. Не разводите огонь. Увидели дым — 112.`,
   advice:{
    sel:[
     ["Всё спокойно.","Перед походом в горы загляните сюда."],
@@ -246,6 +282,16 @@ const T = {
   aOk:p=>`${p}: сел қаупі төмен.`,
   sms:"ТЖМ SMS: Сел болуы мүмкін. Өзенге жақындамаңыз. 112",
   locale:"kk-KZ",
+  locate:"📍 Мен қайдамын?", myPlace:"📍 Менің орным", locating:"Орныңызды анықтап жатырмыз…",
+  geoErr:"Орныңызды анықтау мүмкін болмады. Браузерде геолокацияға рұқсат беріңіз немесе тізімнен орын таңдаңыз.",
+  youAre:a=>`📍 Сіз осындасыз: <b>${a}</b>`, nearest:(z,d)=>`Ең жақын селге қауіпті өзен: <b>${z}</b> — ${d} км`,
+  farMsg:"🟢 Сіз таудан алыссыз — сел сізге қауіп төндірмейді. Өрт пен ауа райын бәрібір көрсетеміз.",
+  nearMsg:"🟠 Сіз селге қауіпті өзеннің дәл жанындасыз. Қай жерге көтерілуге болатынын алдын ала біліп алыңыз.",
+  midMsg:"Сіз сел өзен арнасы бойымен жетуі мүмкін аймақтасыз. Ескертулерді қадағалаңыз.",
+  alertsOff:"🔔 Хабарландыруды қосу", alertsOn:"✅ Хабарландыру қосулы (өшіру)",
+  alertsHint:"Тіркелусіз: бәрі тек сіздің телефоныңызда сақталады. Қосымша ашық тұрғанда әр 15 минут сайын тексереміз.",
+  alertsDenied:"Браузер хабарландыруға тыйым салды. Сайт баптауларынан рұқсат беріңіз.",
+  fTitle:lv=>`🔥 Өрт: ${lv}`, fBody:p=>`${p}. Ыстық, құрғақ және желді — өрт оңай шығады. От жақпаңыз. Түтін көрсеңіз — 112.`,
   advice:{
    sel:[
     ["Бәрі тыныш.","Тауға шықпас бұрын осында қараңыз."],
@@ -261,9 +307,10 @@ const T = {
 };
 
 // ================================================================ состояние
-let state = {place: PLACES[0], mode: "live", lang: "ru", result: null, firms: null};
+let state = {place: PLACES[0], mode: "live", lang: "ru", result: null, firms: null, me: null,
+             alerts: localStorage.getItem("alerts") === "on"};
 const L = () => T[state.lang];
-const pname = p => p[state.lang].name;
+const pname = p => p.id === "me" ? (p.addr || T[state.lang].myPlace.slice(3)) : p[state.lang].name;
 
 // ================================================================ утилиты
 const $ = id => document.getElementById(id);
@@ -301,11 +348,12 @@ function fireScore(h, i) {
   return {score: Math.round(s), dryDays: Math.floor(dryH / 24)};
 }
 
-function analyse(h, ens, source) {
+function analyse(h, ens, source, selScale = 1) {
+  const selS = (i, P) => Math.round(selScore(h, i, P) * selScale);
   const n = h.t.length, now = Date.now();
   let nowIdx = 0; for (let i = 0; i < n; i++) if (h.t[i] <= now) nowIdx = i;
   const end = Math.min(n - 1, nowIdx + 72);
-  const sel = h.t.map((_, i) => selScore(h, i, h.P));
+  const sel = h.t.map((_, i) => selS(i, h.P));
   const fire = h.t.map((_, i) => fireScore(h, i));
   let firstHigh = -1; for (let i = nowIdx; i <= end; i++) if (sel[i] >= HIGH) { firstHigh = i; break; }
   let maxSel = 0, maxSelIdx = nowIdx; for (let i = nowIdx; i <= end; i++) if (sel[i] > maxSel) { maxSel = sel[i]; maxSelIdx = i; }
@@ -319,7 +367,7 @@ function analyse(h, ens, source) {
       const P = h.P.map((v, i) => (i > nowIdx && Pm[i] != null) ? Pm[i] : v);
       let hit = -1;
       for (let i = nowIdx; i <= end; i++) {
-        const s = selScore(h, i, P);
+        const s = selS(i, P);
         band[i][0] = Math.min(band[i][0], s); band[i][1] = Math.max(band[i][1], s);
         if (hit < 0 && s >= HIGH) hit = i;
       }
@@ -361,7 +409,7 @@ async function loadLive(p) {
       ensModel = model; break;
     } catch (_) {}
   }
-  return analyse(h, ens, {kind:"live", ensModel});
+  return analyse(h, ens, {kind:"live", ensModel}, p.far ? 0 : 1);
 }
 // NASA FIRMS: спутниковые очаги пожаров в радиусе 100 км за 5 дней
 async function loadFirms(p) {
@@ -454,14 +502,22 @@ function applyStatic() {
   document.title = `${t.brand} — ${t.tagline}`;
   document.querySelectorAll("[data-i]").forEach(el => el.innerHTML = t[el.dataset.i]);
   const sel = $("place"), v = state.place.id;
-  sel.innerHTML = PLACES.map(p => `<option value="${p.id}">${pname(p)}</option>`).join(""); sel.value = v;
+  sel.innerHTML = (state.me ? [state.me] : []).concat(PLACES).map(p => `<option value="${p.id}">${p.id === "me" ? t.myPlace : pname(p)}</option>`).join(""); sel.value = v;
+  renderAlertsBtn();
 }
 
 function render() {
   applyStatic();
   const res = state.result; if (!res) return;
   const t = L(), lg = state.lang, p = state.place;
-  $("placeNote").textContent = `${pname(p)} · ${p[lg].note} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`;
+  $("placeNote").textContent = p.id === "me" ? `${pname(p)} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}` : `${pname(p)} · ${p[lg].note} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`;
+  const lc = $("locCard");
+  if (p.id === "me") {
+    lc.style.display = "block";
+    lc.className = "card loc" + (p.far ? " far" : p.zoneKm < NEAR_KM ? " near" : "");
+    lc.innerHTML = `<div>${t.youAre(pname(p))}</div><div class="sub" style="margin-top:4px">${t.nearest(p.zone[lg], p.zoneKm)}</div>` +
+      `<div style="margin-top:8px">${p.far ? t.farMsg : p.zoneKm < NEAR_KM ? t.nearMsg : t.midMsg}</div>`;
+  } else lc.style.display = "none";
 
   const b = $("banner");
   if (res.source.kind === "sim") { b.className = "banner sim"; b.innerHTML = t.simBanner; }
@@ -532,13 +588,77 @@ function renderPhone() {
   }, 250);
 }
 
+async function showNotify(title, body, tag) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  const reg = "serviceWorker" in navigator && await navigator.serviceWorker.getRegistration();
+  try { if (reg) { await reg.showNotification(title, {body, tag, icon: "icon-192.png", badge: "icon-192.png"}); return true; } } catch (_) {}
+  try { new Notification(title, {body, tag, icon: "icon-192.png"}); return true; } catch (_) { return false; }
+}
 async function browserNotify() {
   if (!state.result) return;
   const a = alertContent();
-  if (!("Notification" in window)) { alert(a.title + "\n\n" + a.body); return; }
-  let perm = Notification.permission;
-  if (perm === "default") perm = await Notification.requestPermission();
-  if (perm === "granted") new Notification(a.title, {body: a.body}); else alert(a.title + "\n\n" + a.body);
+  if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+  if (!(await showNotify(a.title, a.body, "test"))) alert(a.title + "\n\n" + a.body);
+}
+
+// ================================================================ оповещения (без регистрации)
+function renderAlertsBtn() {
+  const t = L();
+  $("btnAlerts").textContent = state.alerts ? t.alertsOn : t.alertsOff;
+  $("alertsBox").classList.toggle("on", state.alerts);
+}
+async function toggleAlerts() {
+  if (!state.alerts) {
+    if (!("Notification" in window)) { alert(L().alertsDenied); return; }
+    const perm = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== "granted") { alert(L().alertsDenied); return; }
+    state.alerts = true; localStorage.removeItem("lastSel"); localStorage.removeItem("lastFire");
+  } else state.alerts = false;
+  localStorage.setItem("alerts", state.alerts ? "on" : "off");
+  renderAlertsBtn();
+  checkAlerts();
+}
+// Шлём уведомление, только когда опасность впервые выросла до «ОПАСНО» (без повторов)
+function checkAlerts() {
+  const res = state.result; if (!state.alerts || !res) return;
+  const t = L(), lg = state.lang, p = pname(state.place);
+  const selKey = res.maxSel >= HIGH ? `${state.place.id}:${lvlIdx(res.maxSel)}` : "";
+  if (selKey && localStorage.getItem("lastSel") !== selKey) { const a = alertContent(); showNotify(a.title, a.body, "sel"); }
+  localStorage.setItem("lastSel", selKey);
+  const fs = res.maxFire.score, fireKey = fs >= HIGH ? `${state.place.id}:${lvlIdx(fs)}` : "";
+  if (fireKey && localStorage.getItem("lastFire") !== fireKey) showNotify(t.fTitle(level(fs)[lg]), t.fBody(p), "fire");
+  localStorage.setItem("lastFire", fireKey);
+}
+
+// ================================================================ где я (геолокация)
+function makeMe(lat, lon, addr) {
+  let zone = ZONES[0], km = Infinity;
+  for (const z of ZONES) { const d = kmBetween(lat, lon, z.lat, z.lon); if (d < km) { km = d; zone = z; } }
+  return {id: "me", lat, lon, addr, zone, zoneKm: Math.round(km), far: km > FAR_KM};
+}
+async function reverseName(lat, lon) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&lat=${lat}&lon=${lon}&accept-language=${state.lang === "kz" ? "kk,ru" : "ru"}`);
+    const a = (await r.json()).address || {};
+    return [a.road, a.suburb || a.city_district || a.neighbourhood, a.city || a.town || a.village || a.county].filter(Boolean).join(", ") || null;
+  } catch (_) { return null; }
+}
+function useMe(me) {
+  state.me = me; state.place = me;
+  localStorage.setItem("me", JSON.stringify({lat: me.lat, lon: me.lon, addr: me.addr}));
+  $("place").value = "me"; load();
+}
+function locate() {
+  const t = L(), b = $("banner");
+  if (!navigator.geolocation) { b.className = "banner err"; b.textContent = t.geoErr; return; }
+  b.className = "banner sim"; b.textContent = t.locating;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
+    const me = makeMe(lat, lon, null);
+    useMe(me);
+    me.addr = await reverseName(lat, lon);
+    if (state.place === me) { localStorage.setItem("me", JSON.stringify({lat, lon, addr: me.addr})); render(); }
+  }, () => { b.className = "banner err"; b.textContent = t.geoErr; }, {timeout: 15000, maximumAge: 600000});
 }
 
 // ================================================================ загрузка
@@ -554,10 +674,13 @@ async function load() {
     }
   } finally { document.body.classList.remove("loading"); }
   render();
+  checkAlerts();
 }
 
 // ================================================================ интерфейс
-$("place").onchange = e => { state.place = PLACES.find(p => p.id === e.target.value); load(); };
+$("place").onchange = e => { state.place = e.target.value === "me" ? state.me : PLACES.find(p => p.id === e.target.value); load(); };
+$("btnLocate").onclick = locate;
+$("btnAlerts").onclick = toggleAlerts;
 document.querySelectorAll("#mode button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === b));
   state.mode = b.dataset.mode; load();
@@ -568,6 +691,12 @@ document.querySelectorAll("#lang button").forEach(b => b.onclick = () => {
 });
 $("btnNotify").onclick = browserNotify;
 setInterval(() => { if (state.result) $("pClock").textContent = new Date().toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"}); }, 30000);
+// Регулярная проверка, пока приложение открыто
+setInterval(() => { if (state.alerts && state.mode === "live") load(); }, 15 * 60 * 1000);
+// Работа без интернета и установка на телефон (только при открытии по http/https)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
+// Последнее место человека хранится только в его браузере
+try { const m = JSON.parse(localStorage.getItem("me")); if (m) { state.me = makeMe(m.lat, m.lon, m.addr); state.place = state.me; } } catch (_) {}
 applyStatic();
 load();
 </script>
